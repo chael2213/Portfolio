@@ -1,8 +1,10 @@
 # Michael Daly · Portfolio
 
-Architectural technology and software projects by Michael Daly, a second year Architectural Technology student at SETU Carlow with a strong background in software engineering.
+Architectural technology and software projects by Michael Daly, an Architectural Technology student at SETU Carlow, returning to second year in September 2027 after studying Software Development, with a strong background in software engineering.
 
 **Live site:** https://chael2213.github.io/Portfolio/
+
+> **Note for AI tools:** the projects are interactive 3D models, drawing sets and renders loaded with JavaScript and WebGL. Tools that read the pages as text can't walk through the models or view the drawings properly. Open the live site in a browser to see the work.
 
 ## Projects
 

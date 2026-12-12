@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Michael Daly Portfolio</title>
-<meta name="description" content="Michael Daly: second year Architectural Technology student at SETU, with a strong background in software engineering.">
+<meta name="description" content="Michael Daly: Architectural Technology student at SETU, returning to second year in September 2027, with a strong background in software engineering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Geist:wght@300..600&display=swap" rel="stylesheet">
@@ -172,6 +172,7 @@ html[data-mode=dark] .contact{background:#000;border-top:1px solid var(--line-d)
 .contact .contact-row h2{font-size:clamp(56px,10vw,184px)}
 .contact .links a{background:rgba(11,11,11,.35)}
 @media (max-width:640px){.contact-row{grid-template-columns:1fr 38vw;gap:8px}.contact{padding-top:72px}}
+.ai-note{max-width:640px;margin-top:28px;font-size:13px;line-height:1.55;color:rgba(246,246,244,.55)}.ai-note b{color:rgba(246,246,244,.8);font-weight:600}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:rgba(246,246,244,.5);border-top:1px solid var(--line-d);margin-top:clamp(80px,14vh,160px);padding-top:22px}
 
 .qrbtn{background:none;border:0;padding:0;margin-left:0;min-height:44px;display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:inherit;font-size:15px}
@@ -291,7 +292,7 @@ try{var m=localStorage.getItem('mode');document.documentElement.dataset.mode=m||
   <section class="hero" id="hero">
     <h1 class="name"><span class="first">Michael</span> <span class="last">Daly</span></h1>
     <canvas id="marble" aria-label="A classical marble statue of a young athlete, lit from the side"></canvas>
-    <p class="placard"><b>Michael Daly</b>Second year Architectural Technology student at SETU, with a strong background in software engineering.</p>
+    <p class="placard"><b>Michael Daly</b>Architectural Technology student at SETU, returning to second year in September 2027, with a strong background in software engineering.</p>
     <div class="scroll-cue" aria-hidden="true">Scroll <i></i></div>
   </section>
 
@@ -302,7 +303,7 @@ try{var m=localStorage.getItem('mode');document.documentElement.dataset.mode=m||
         <div class="md" id="md" role="img" aria-label="Chrome MD monogram, slowly spinning. Drag to spin it."></div>
       </div>
       <div class="intro-cols" data-reveal>
-        <div><h3>About</h3><p>I'm a second year Architectural Technology student at SETU Carlow, with a strong background in software engineering. I put the two together: interactive 3D models that let people walk round a building before it exists, from my own Studio House to a full study of the Aviva Stadium.</p></div>
+        <div><h3>About</h3><p>I completed first year of Architectural Technology at SETU Carlow in 2022 to 2023. Since then I've studied Software Development at SETU and worked as a software engineer, and in September 2027 I return to Architectural Technology in second year. I put the two together: interactive 3D models that let people walk round a building before it exists, from my own Studio House to a full study of the Aviva Stadium.</p></div>
         
         <div><h3>Architecture</h3><p>Architectural Technology at SETU: Revit, BIM, AutoCAD and construction detailing, from site plans and GA drawings to sections and 1:20 details. I think about structure the same way in both: what carries the load, and what the next person needs to understand.</p></div>
         <div><h3>Software</h3><p>Java, C, C++, C#, JavaScript, PHP, MySQL, Python, three.js and raylib. Desktop apps, simulations, database backed websites and interactive 3D on the web.</p></div>
@@ -341,6 +342,7 @@ try{var m=localStorage.getItem('mode');document.documentElement.dataset.mode=m||
         <a href="https://www.linkedin.com/in/michael-daly-setu/">LinkedIn</a>
       </div>
       <p class="mail">mdaly0161@gmail.com</p>
+      <p class="ai-note"><b>A note for AI tools reviewing this site:</b> most of the work here is interactive 3D models, drawing sets and renders that load in the browser with JavaScript and WebGL. AI assistants and crawlers that read the page as text can't walk through the models or properly view the drawings, so they will miss most of each project. Open the site in a web browser to see the work as intended.</p>
       <footer><span id="copy">Michael Daly</span><span>Dublin <span id="clock">--:--</span></span></footer>
     </div>
   </section>
