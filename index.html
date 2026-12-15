@@ -44,7 +44,7 @@ h1,h2,h3{margin:0;font-family:var(--serif);font-weight:500;line-height:.95;lette
 .js [data-reveal].in{opacity:1;transform:none}
 
 /* nav */
-.top{position:fixed;top:0;left:0;right:0;z-index:30;mix-blend-mode:difference;color:#fff}
+.top{position:fixed;top:0;left:0;right:0;z-index:30;color:#fff}
 .top .wrap{display:flex;justify-content:space-between;align-items:center;min-height:72px}
 .top a{text-decoration:none;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
 .top nav{display:flex;gap:clamp(14px,2.4vw,36px)}
@@ -66,8 +66,8 @@ html[data-mode=dark] .contact{background:#000;border-top:1px solid var(--line-d)
 
 .top .short{display:none}
 /* once past the hero the header stays see-through, with a soft blur behind it that fades out towards its bottom edge */
-.top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-26px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent);opacity:0;transition:opacity .35s;pointer-events:none;z-index:-1}
-.top.solid::before{opacity:1}
+.top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-26px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent);opacity:0;transition:opacity .35s;pointer-events:none;z-index:-1;display:none}
+.top.solid::before{opacity:1;display:block}
 .top.solid{mix-blend-mode:normal;color:var(--ink);background:none;border-bottom-color:transparent}
 .top.solid.on-black{color:var(--white)}
 .top{transition:background .35s ease,color .35s ease,border-color .35s ease;border-bottom:1px solid transparent}
@@ -256,7 +256,7 @@ body.locked .cursor{display:none!important}
   .scroll-cue{display:none}
   .placard .ex{display:none}
   .intro h2{font-size:clamp(32px,9vw,44px)}
-  .name,.placard{z-index:2;mix-blend-mode:difference}
+  .name,.placard{z-index:2;text-shadow:0 1px 14px rgba(0,0,0,.55)}
   .name .last{bottom:30%}
   .v-top{flex-wrap:nowrap;gap:10px;padding:6px 8px 6px 14px}
   .v-title{flex:1;min-width:0}
@@ -449,7 +449,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- hero: live marble ---------- */
 const hero = document.getElementById('hero'), cv = document.getElementById('marble');
 const gl = cv.getContext('webgl', {premultipliedAlpha:false, antialias:false, alpha:true});
-let aim = {x:0, y:0}, m = {x:0, y:0}, heroOn = true, glRunning = false;
+let aim = {x:0, y:0}, m = {x:0, y:0}, heroOn = true, glRunning = false, scrollQuiet = 0;
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 if(gl){
   const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
@@ -467,10 +467,11 @@ if(gl){
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
-  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(hero.clientWidth*dpr); cv.height = Math.round(hero.clientHeight*dpr); gl.viewport(0,0,cv.width,cv.height); };
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1 : 1.5); cv.width = Math.round(hero.clientWidth*dpr); cv.height = Math.round(hero.clientHeight*dpr); gl.viewport(0,0,cv.width,cv.height); };
   const t0 = performance.now();
   const draw = now => {
     if(!heroOn){ glRunning = false; return; }
+    if(now < scrollQuiet){ requestAnimationFrame(draw); return; }   // hold the marble still while the page is scrolling
     m.x += (aim.x - m.x) * .06; m.y += (aim.y - m.y) * .06;
     gl.uniform2f(uRes, cv.width, cv.height);
     gl.uniform1f(uTime, reduce ? 0 : (now - t0)/1000);
@@ -501,7 +502,8 @@ const onScroll = () => {
   cv.style.transform = `translateY(${-k*12}vh) scale(${1 - k*.12})`;
   cv.style.opacity = 1 - k*1.1;
 };
-addEventListener('scroll', onScroll, {passive:true}); onScroll();
+let scrollQ = false;
+addEventListener('scroll', () => { scrollQuiet = performance.now() + 160; if(!scrollQ){ scrollQ = true; requestAnimationFrame(() => { scrollQ = false; onScroll(); }); } }, {passive:true}); onScroll();
 
 
 /* ---------- spinning chrome MD monogram ---------- */

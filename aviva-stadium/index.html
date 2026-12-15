@@ -374,15 +374,20 @@ footer b{color:var(--ink)}
 
 <footer><div class="wrap"><span>Aviva Stadium · interactive showcase · Populous with Scott Tallon Walker, 2010</span><span>A simplified parametric reading of published figures; positions of facilities are indicative.</span><b>Software by Michael Daly</b></div></footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
 <script>
 'use strict';
+// build after the hero has painted, so the page shows straight away and the 3D model is made while you read
+addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>setTimeout(boot,30)));
+function boot(){
 const $=id=>document.getElementById(id);
 // ================= the rules =================
 // world metres from the centre spot: x east, z south. Angle a: 0 = east, π/2 = south, π = west, -π/2 = north
 const GW=203,GD=189.9,RIDGE=47.65,D2R=Math.PI/180;
 const SE=(a,A,B,n)=>{const c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));return Math.pow(Math.pow(c/A,n)+Math.pow(s/B,n),-1/n)};
-const rIn=a=>SE(a,47,67,4.2),rOut=a=>SE(a,GW/2,GD/2,2.6),depth=a=>rOut(a)-rIn(a);
+// the bowl outlines are sampled once into lookup tables: the same curves, far fewer pow() calls while building
+const SEt=(A,B,n)=>{const N=16384,T=new Float64Array(N+2),TAU=2*Math.PI;for(let i=0;i<=N+1;i++)T[i]=SE(i/N*TAU,A,B,n);return a=>{const x=(((a%TAU)+TAU)%TAU)/TAU*N,i=Math.floor(x),f=x-i;return T[i]+(T[i+1]-T[i])*f}};
+const rIn=SEt(47,67,4.2),rOut=SEt(GW/2,GD/2,2.6),depth=a=>rOut(a)-rIn(a);
 const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 let WHATIF=false;
 // how much of the full four-tier section a stand has: none at the north end, all of it east, west and south
@@ -1484,6 +1489,7 @@ if(MOB)ctx.traverse(o=>{if(o.isMesh)o.castShadow=false});
 resize();setSky();updateSun();setStage(0);$('loading').remove();requestAnimationFrame(frame);
 setTimeout(()=>{$('hint').style.opacity=0},6000);
 window.__d={setLook(y,p){lookYaw=y;lookPitch=p},look(x,z,r,el){pan.set(x,0,z);cam.tr=r;cam.tel=el;spin=false},walk(){startWalk()},walkTo(s){walk.s=s;walk.snap=true},study(k){$('stP').hidden=false;setStudy(k)},fly(n,i){const m=ROOMS.find(x=>x.userData.room.n===n&&(i===undefined||x.userData.room.i===i));openCard(m.userData.room,1)},snap(){snapN=40;frot=trot},cam,setStage,G,world,camera,renderer,scene,setNight,enterSeat,SEATS,ray,sunOnPitch,updateSun,set hour(v){hour=v},set season(v){season=v},WI,setTrot(v){trot=frot=v},ROOMS,openCard,SKIN};
+}
 </script>
 </body>
 </html>
