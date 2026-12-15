@@ -92,6 +92,18 @@ html[data-mode=dark] .contact{background:#000;border-top:1px solid var(--line-d)
 .scroll-cue i{display:block;width:1px;height:44px;background:linear-gradient(var(--white),transparent);animation:cue 2.4s cubic-bezier(.6,0,.2,1) infinite;transform-origin:top}
 @keyframes cue{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
 
+
+/* name parts drift apart and the marble rises as you scroll, driven by the browser's compositor so it stays in step with your finger */
+@supports (animation-timeline: scroll()){
+ @media (prefers-reduced-motion:no-preference){
+  .name .first{animation:hero-l linear both;animation-timeline:scroll(root);animation-range:0 100svh}
+  .name .last{animation:hero-r linear both;animation-timeline:scroll(root);animation-range:0 100svh}
+  #marble{animation:hero-m linear both;animation-timeline:scroll(root);animation-range:0 100svh}
+ }
+}
+@keyframes hero-l{to{transform:translateX(-18vw)}}
+@keyframes hero-r{to{transform:translateX(18vw)}}
+@keyframes hero-m{91%{opacity:0}to{transform:translateY(-12vh) scale(.88);opacity:0}}
 /* intro statement */
 .intro{padding-block:clamp(100px,18vh,200px) clamp(60px,10vh,120px)}
 .intro h2{font-size:clamp(40px,6.2vw,104px);max-width:15ch}
@@ -494,9 +506,12 @@ addEventListener('pointermove', e => { aim.x = e.clientX / innerWidth * 2 - 1; a
 
 /* scroll: name parts drift apart, marble rises and fades */
 const first = hero.querySelector('.first'), lastN = hero.querySelector('.last');
+const touchDev = matchMedia('(pointer:coarse)').matches;
+const cssScroll = CSS.supports && CSS.supports('animation-timeline: scroll()');
 const onScroll = () => {
   const k = Math.min(1, scrollY / hero.offsetHeight);
-  if(reduce) return;
+  // the JavaScript fallback runs a frame behind the finger on phones, so it is only used on older desktop browsers
+  if(reduce || cssScroll || touchDev) return;   // modern browsers do this in CSS (see hero-l / hero-r / hero-m)
   first.style.transform = `translateX(${-k*18}vw)`;
   lastN.style.transform = `translateX(${k*18}vw)`;
   cv.style.transform = `translateY(${-k*12}vh) scale(${1 - k*.12})`;
@@ -519,6 +534,8 @@ const mdLoadIO = new IntersectionObserver(([e]) => {
   document.head.appendChild(sc);
 }, {rootMargin:'400px'});
 mdLoadIO.observe(mdMount);
+// start loading the monogram while the visitor is still on the hero, so nothing heavy happens mid-scroll
+addEventListener('load', () => { (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { if(mdStarted) return; mdStarted = true; mdLoadIO.disconnect(); if(window.THREE){ try{ buildMD(); }catch(err){ console.error(err); mdMount.remove(); } return; } const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; sc.onload = () => { try{ buildMD(); }catch(err){ console.error(err); mdMount.remove(); } }; sc.onerror = () => mdMount.remove(); document.head.appendChild(sc); }, {timeout: 2500}); });
 
 function buildMD(){
   const THREE = window.THREE;

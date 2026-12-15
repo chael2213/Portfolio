@@ -358,7 +358,7 @@ footer b{color:var(--ink)}
  <div>
   <span class="kick">About this model</span>
   <h2 class="big">How it was made</h2>
-  <p class="lede">No drawings of the stadium are published, so this model is generated from the figures that are: the overall size and height, the tier and level structure, the capacities, and the way the form was set out from tangent arcs. Every row is a real step and every seat is modelled, about 49,000 of them, laid out at standard row and seat spacing with aisles. Rooms are fitted out by type (counters, taps and fridges in bars, cubicles in toilets, tables and chairs in the suites, lockers and ice baths in the dressing rooms), but their exact layouts are illustrative.</p>
+  <p class="lede">No drawings of the stadium are published, so this model is generated from the figures that are: the overall size and height, the tier and level structure, the capacities, and the way the form was set out from tangent arcs. Every row is a real step and every seat is modelled, laid out at standard row and seat spacing with aisles. Rooms are fitted out by type (counters, taps and fridges in bars, cubicles in toilets, tables and chairs in the suites, lockers and ice baths in the dressing rooms), but their exact layouts are illustrative.</p>
   <p class="lede">The sun is computed for Dublin (53.3° N) at the chosen time and date. The “sun on the pitch” figure treats the roof as fully shading, which is close for direct sun through the polycarbonate.</p>
  </div>
  <div>
@@ -1437,9 +1437,9 @@ function planSVG(opts={}){const S=1.55,W=560,H=560,cx=W/2,cy=H/2,pts=f=>{let d='
 $('plan').innerHTML=planSVG({ctx:1,gates:1});
 $('gates').innerHTML=GATES.map(g=>`<div class="gate"><i style="background:${g.c}"></i><div><b>${g.n}</b><span>${g.w}</span></div></div>`).join('')+'<p class="note" style="margin-top:6px">Gate positions on the plan are indicative. Wheelchair users have dedicated accessible entrances; check your ticket for your route.</p>';
 // capacity
-{const rows=[['Lower tier','1',20000],['Premium tier','3',10000],['Corporate boxes (36)','4',1400,'about'],['Upper tier','5',18500]],mx=20000;
+{const rows=[['Lower tier','1',20000],['Premium tier','3',10000],['Corporate boxes (36)','4',1400,'about'],['Upper tier','5',18500],['Added since opening','',1800,'about']],mx=20000;
  $('capT').innerHTML=rows.map(([n,l,v,ab])=>`<tr><td>${n}</td><td>${l}</td><td>${ab?'≈ ':''}${v.toLocaleString('en-IE')}<span class="bar" style="width:${Math.round(v/mx*90)}px"></span></td></tr>`).join('')+`<tr class="tot"><td>Total today</td><td></td><td>51,700</td></tr>`;
- $('capN').textContent='Tier figures are the stadium\'s originals, which add to about 50,000; extra seating since takes the total to 51,700. Around 230 places are for wheelchair users. The model generates '+(SEATN.low+SEATN.prem+SEATN.up).toLocaleString('en-IE')+' individual seats from the same rules ('+SEATN.low.toLocaleString('en-IE')+' lower, '+SEATN.prem.toLocaleString('en-IE')+' premium, '+SEATN.up.toLocaleString('en-IE')+' upper).'}
+ $('capN').textContent='The tier figures are the original design numbers; seats added since bring the capacity to 51,700, including around 230 wheelchair places. The 3D model lays out '+(SEATN.low+SEATN.prem+SEATN.up).toLocaleString('en-IE')+' seats from the tier rules alone, so it shows a few thousand fewer than the real stadium.'}
 // food & shops
 const ITEMS=[
  ['food','Lower concourse kiosks','Level 1 · all stands','Fish and chips in a light tempura-style batter, gourmet burgers and hot beef sandwiches are the staples, with veggie and kids\' options.',0],
