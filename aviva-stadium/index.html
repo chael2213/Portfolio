@@ -447,13 +447,15 @@ LV.forEach((L,i)=>L.rooms.forEach(r=>{if(r.pod)return;const a=r.deg*D2R,ex=['foo
 const GATES=[{n:'Red',c:'#e5534b',deg:-62,w:'Bath Avenue and the Dodder bank, into the North Stand.'},{n:'Blue',c:'#4f8fe8',deg:186,w:'The Podium entrance off Shelbourne Road, for the West Stand.'},
  {n:'Orange',c:'#f0953f',deg:138,w:'Lansdowne Lane, off Shelbourne Road, at the south-west corner.'},{n:'Green',c:'#4caf6e',deg:100,w:'Lansdowne Road, at the South Stand, beside the main reception.'},{n:'Purple',c:'#a875e0',deg:20,w:'Herbert Road, for the East Stand.'}];
 // ================= three.js =================
+// phones and tablets get a lighter setup: lower resolution, a smaller shadow map, a smaller city with no far trees or chimneys
+const MOB=matchMedia('(pointer:coarse)').matches||innerWidth<820;let PR=Math.min(devicePixelRatio,MOB?1.5:2);
 const canvas=$('c'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(PR);renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOB?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,1,16000);
 const world=new THREE.Group();scene.add(world);
 const hemi=new THREE.HemisphereLight(0xdde8f0,0x4a4a40,.2);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff1dc,1.4);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+const sun=new THREE.DirectionalLight(0xfff1dc,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?2048:4096,MOB?2048:4096);
 Object.assign(sun.shadow.camera,{left:-250,right:250,top:250,bottom:-250,near:10,far:1300});sun.shadow.bias=-.0003;sun.shadow.normalBias=.5;scene.add(sun,sun.target);
 const flood=new THREE.SpotLight(0xf4f6ff,0,0,.75,.6,1);flood.position.set(0,150,0);flood.target.position.set(0,0,0);scene.add(flood,flood.target);
 const o3=new THREE.Object3D(),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -532,7 +534,9 @@ function tier(i,t){const SD=[];const T=TIERS[t],keepT=a=>t==='low'||full(a)>(t==
   for(let j=0;j<=NS;j++){const a=-Math.PI+j/NS*Math.PI*2;if(!keepT(a)||(k+1)*ROW>tD(a)+.01){prev=null;acc=SEATW/2;continue}
    const p=P(a,uAt(a,d+.05));if(prev)acc+=Math.hypot(p[0]-prev[0],p[2]-prev[2]);prev=p;
    if(acc>=SEATW){acc-=SEATW;cnt++;if(cnt%30>=28)continue;if(rowY(a,k)-(k?rowY(a,k-1):yAt(a,0))<.12)continue;if(tun(a,rowY(a,k)))continue;
-    o3.position.set(p[0],rowY(a,k),p[2]);o3.rotation.set(0,-a-Math.PI/2,0);o3.scale.set(1,1,1);o3.updateMatrix();ms.push(o3.matrix.clone());SD.push(p[0],rowY(a,k),p[2],rowY(a,k)-(k?rowY(a,k-1):yAt(a,0)));
+    // face each seat square to its row (perpendicular to the row line), not at the centre spot, so seats stay in line on the straight stands
+    {const e=.0015,q1=P(a-e,uAt(a-e,d+.05)),q2=P(a+e,uAt(a+e,d+.05));let nx=-(q2[2]-q1[2]),nz=q2[0]-q1[0];if(nx*-p[0]+nz*-p[2]<0){nx=-nx;nz=-nz}o3.rotation.set(0,Math.atan2(nx,nz),0)}
+    o3.position.set(p[0],rowY(a,k),p[2]);o3.scale.set(1,1,1);o3.updateMatrix();ms.push(o3.matrix.clone());SD.push(p[0],rowY(a,k),p[2],rowY(a,k)-(k?rowY(a,k-1):yAt(a,0)));
     let wht=false;if(t==='low')AVW.forEach(([c0,hw])=>{const da=Math.atan2(Math.sin(a-c0),Math.cos(a-c0));if(Math.abs(da)<hw){const td=tD(a),v=1-(d-td*.1)/(td*.8);if(v>0&&v<1&&avivaMask((da+hw)/(2*hw),v))wht=true}})
     green.setHSL(.405+rnd()*.01,.62,.2+rnd()*.025).convertSRGBToLinear();cs.push(wht?white:green.clone())}}}
  const sm=lm(i,0xffffff,1,{roughness:.55});sm.userData.tier=1;const im=new THREE.InstancedMesh(seatGeo,sm,ms.length);
@@ -838,7 +842,7 @@ G.forEach((g,i)=>{const u=g.userData;if(!DB[i].P.length)return;
 
 // ================= the neighbourhood =================
 const RIVERX=z=>128+Math.sin(z/85)*5+z*.025;
-let CROWD=[];const ctx=new THREE.Group();world.add(ctx);const PODG=new THREE.Group();ctx.add(PODG);const HN=[],CB=Builder(),CS=Builder();
+let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.add.bind(ctx);ctx.add=(...o)=>{const r=_add(...o);o.forEach(x=>x.traverse(q=>{if(q.isMesh)q.castShadow=false}));return r}}const PODG=new THREE.Group();ctx.add(PODG);const HN=[],CB=Builder(),CS=Builder();
 {const gt=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#7b7d7c';x.fillRect(0,0,w,h);for(let k=0;k<3000;k++){x.fillStyle=`rgba(${rnd()<.5?'40,40,40':'170,170,165'},.16)`;x.fillRect(rnd()*w,rnd()*h,3,3)}},[600,600]);
  const gr=new THREE.Mesh(new THREE.CircleGeometry(9000,96),mat(0xffffff,1,{map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.position.y=-.05;gr.receiveShadow=true;ctx.add(gr);
  // paved apron in 1.5 m granite slabs
@@ -954,7 +958,7 @@ let CROWD=[];const ctx=new THREE.Group();world.add(ctx);const PODG=new THREE.Gro
   const free=(x,z,w,d,ry)=>{const c=Math.cos(ry),s=Math.sin(ry);for(const[u,v]of[[0,0],[-w*.3,-d*.3],[w*.3,-d*.3],[-w*.3,d*.3],[w*.3,d*.3]]){const k=gi(x+u*c+v*s,z-u*s+v*c);if(k<0||GRID[k]&1)return false}return true};
   const claim=(x,z,w,d,ry)=>{const c=Math.cos(ry),s=Math.sin(ry);for(let u=-w/2+1.6;u<=w/2-1.6+.01;u+=1.5)for(let v=-d/2+1.6;v<=d/2-1.6+.01;v+=1.5){const k=gi(x+u*c+v*s,z-u*s+v*c);if(k>=0)GRID[k]|=1}};
   SEEDS.forEach(([sx,sz,th,kind],si)=>{const K=KIND[kind],c=Math.cos(th),s=Math.sin(th),PU=K.BL+12,PV=K.BD+12;
-   for(let bi=-26;bi<=26;bi++)for(let bj=-30;bj<=30;bj++){const bu=bi*PU,bv=bj*PV,bx=sx+bu*c+bv*s,bz=sz-bu*s+bv*c;if(Math.hypot(bx,bz)>1450||near(bx,bz)!==si)continue;
+   for(let bi=-26;bi<=26;bi++)for(let bj=-30;bj<=30;bj++){const bu=bi*PU,bv=bj*PV,bx=sx+bu*c+bv*s,bz=sz-bu*s+bv*c;if(Math.hypot(bx,bz)>(MOB?1000:1450)||near(bx,bz)!==si)continue;
     const far=Math.hypot(bx,bz)>620;let placed=0;
     [-1,1].forEach(side=>{const v=side*(K.BD/2-K.d/2),ry=th+(side<0?Math.PI:0);for(let u=-K.BL/2+K.w/2;u<=K.BL/2-K.w/2;u+=K.w+K.gap+(K.gap?rnd()*2:0)){
      const x=sx+(bu+u)*c+(bv+v)*s,z=sz-(bu+u)*s+(bv+v)*c;if(near(x,z)!==si||!free(x,z,K.w,K.d,th))continue;claim(x,z,K.w,K.d,th);placed++;
@@ -976,6 +980,8 @@ let CROWD=[];const ctx=new THREE.Group();world.add(ctx);const PODG=new THREE.Gro
   ['N','F'].forEach(f=>{const L=ROOFS[f];if(!L.length)return;const m=new THREE.InstancedMesh(roofG,mat(0x4f555c,1,{roughness:.75}),L.length);L.forEach((mm,i)=>m.setMatrixAt(i,mm));m.castShadow=f==='N';m.receiveShadow=f==='N';ctx.add(m)});
   {const m=new THREE.InstancedMesh(box(1,1,1),mat(0x8a4a38,1,{roughness:.9}),CH.length);CH.forEach((mm,i)=>m.setMatrixAt(i,mm));m.castShadow=true;ctx.add(m)}
   {const m=new THREE.InstancedMesh(box(1,1,1),mat(0x5d7a4a,1,{roughness:1}),GARD.length);GARD.forEach((mm,i)=>m.setMatrixAt(i,mm));m.receiveShadow=true;ctx.add(m)}
+  // phones: no chimneys, and only the nearer street trees
+  if(MOB){CH.length=0;for(let i=TR.length-1;i>=0;i--)if(TR[i][2])TR.splice(i,1)}
   {const geo=new THREE.IcosahedronGeometry(1,0),m=new THREE.InstancedMesh(geo,mat(0xffffff,1,{roughness:1,flatShading:true}),TR.length),tk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.3,1,5),mat(0x4a3a2c,1,{roughness:1}),TR.length),cl=new THREE.Color();
    TR.forEach(([x,z,far],i)=>{const s=2.4+rnd()*2.6;o3.position.set(x,s*1.9,z);o3.rotation.set(rnd()*3,rnd()*3,0);o3.scale.set(s*1.15,s,s*1.15);o3.updateMatrix();m.setMatrixAt(i,o3.matrix);m.setColorAt(i,cl.setHSL(.26+rnd()*.07,.35,.2+rnd()*.09).convertSRGBToLinear());
     o3.position.set(x,s*.6,z);o3.rotation.set(0,0,0);o3.scale.set(1,s*1.2,1);o3.updateMatrix();tk.setMatrixAt(i,o3.matrix)});m.castShadow=true;ctx.add(m,tk);o3.scale.set(1,1,1)}
@@ -1078,7 +1084,7 @@ function setNight(on){night=on;$('stick').classList.toggle('night',on);flood.int
  MATS.forEach(m=>{if(m.userData.glow)m.emissiveIntensity=on?(m.emissive.getHex()===0x2b5c8a?1.2:2.5):(m.emissive.getHex()===0x2b5c8a?.35:.15);
   if(m.userData.night){m.emissive=m.emissive||new THREE.Color();m.emissive.setHex(on?0x1d4a6e:0);m.emissiveIntensity=on?.55:0}});
  setSky();updateSun()}
-function setSky(){const c=new THREE.Color(night?0x1b2536:0xe6edf0).convertSRGBToLinear();DOME.day.visible=!night;DOME.night.visible=night;scene.environment=night?ENV.night:ENV.day;scene.fog=new THREE.Fog(c,night?700:1500,night?4000:10000)}
+function setSky(){const c=new THREE.Color(night?0x1b2536:0xe6edf0).convertSRGBToLinear();DOME.day.visible=!night;DOME.night.visible=night;scene.environment=night?ENV.night:ENV.day;scene.fog=MOB?new THREE.Fog(c,night?450:550,night?1500:1700):new THREE.Fog(c,night?700:1500,night?4000:10000)}
 
 // ================= cards =================
 function openCard(r,fly){if(fly){fyaw=0;const m=ROOMS.find(x=>x.userData.room===r);if(m){focus=m;const a=r.deg*D2R;let t=a-Math.PI/2;while(t-trot>Math.PI)t-=2*Math.PI;while(t-trot<-Math.PI)t+=2*Math.PI;trot=t;spin=false;dockSync();cam.tr=Math.max(22,r.w*1.15);cam.tel=.92}}const c=$('card');$('cardK').innerHTML=`<i style="background:${TYPES[r.t][1]}"></i>${TYPES[r.t][0]} · ${LV[r.i].k}`;$('cardT').textContent=r.n;$('cardP').textContent=r.note||DESC[r.t];
@@ -1157,7 +1163,11 @@ function resize(){const r=canvas.getBoundingClientRect();vw=r.width;vh=r.height;
 addEventListener('resize',resize);
 new IntersectionObserver(es=>{running=es[0].isIntersecting},{threshold:.01}).observe($('explore'));
 const camPos=new THREE.Vector3(),camTgt=new THREE.Vector3();let firstFrame=true;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if(!running&&!firstFrame)return;
+let fEMA=16,slow=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);if(running&&!document.hidden){fEMA+=((now-last)-fEMA)*.05;
+  // adaptive resolution: if frames stay slow, drop the render scale a step at a time (down to 0.75 on phones)
+  if(fEMA>(MOB?30:40)&&++slow>90&&PR>(MOB?.75:1)){PR=Math.max(MOB?.75:1,PR-.25);renderer.setPixelRatio(PR);resize();slow=0;fEMA=16}else if(fEMA<=(MOB?30:40))slow=0}
+ last=now;if(!running&&!firstFrame)return;
  if(spin&&!seat)trot+=dt*.05;frot+=(trot-frot)*Math.min(1,dt*6);world.rotation.y=frot;
  const SN=snapN>0;if(SN)snapN--;const k=SN?1:Math.min(1,dt*3.2);cam.r+=(cam.tr-cam.r)*k;cam.el+=(cam.tel-cam.el)*k;cam.ty+=(cam.tty-cam.ty)*k;
  G.forEach(g=>{const u=g.userData;u.lift+=(u.tl-u.lift)*k;u.fade+=(u.tf-u.fade)*(SN?1:Math.min(1,dt*4));if(BUILD===null){g.position.y=u.lift;g.visible=u.fade>.02}if(HIDE_NEW)g.visible=false;
@@ -1470,6 +1480,7 @@ drawItems();
 let lastY=0,modelOn=false;const navSync=()=>$('nav').classList.toggle('hide',modelOn||(scrollY>lastY&&scrollY>200));
 new IntersectionObserver(es=>{modelOn=es[0].intersectionRatio>.55;navSync()},{threshold:[0,.55,1]}).observe($('explore'));
 addEventListener('scroll',()=>{navSync();lastY=scrollY},{passive:true});
+if(MOB)ctx.traverse(o=>{if(o.isMesh)o.castShadow=false});
 resize();setSky();updateSun();setStage(0);$('loading').remove();requestAnimationFrame(frame);
 setTimeout(()=>{$('hint').style.opacity=0},6000);
 window.__d={setLook(y,p){lookYaw=y;lookPitch=p},look(x,z,r,el){pan.set(x,0,z);cam.tr=r;cam.tel=el;spin=false},walk(){startWalk()},walkTo(s){walk.s=s;walk.snap=true},study(k){$('stP').hidden=false;setStudy(k)},fly(n,i){const m=ROOMS.find(x=>x.userData.room.n===n&&(i===undefined||x.userData.room.i===i));openCard(m.userData.room,1)},snap(){snapN=40;frot=trot},cam,setStage,G,world,camera,renderer,scene,setNight,enterSeat,SEATS,ray,sunOnPitch,updateSun,set hour(v){hour=v},set season(v){season=v},WI,setTrot(v){trot=frot=v},ROOMS,openCard,SKIN};
