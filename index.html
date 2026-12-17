@@ -203,7 +203,7 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-s
 @media(max-width:370px){.top nav{gap:9px}.top a,.qrbtn{font-size:13px}.top .wrap{padding-inline:14px}}
 
 /* cursor */
-.cursor{position:fixed;left:0;top:0;z-index:60;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;mix-blend-mode:difference;pointer-events:none;display:grid;place-items:center;transition:width .35s cubic-bezier(.2,.7,.1,1),height .35s cubic-bezier(.2,.7,.1,1),margin .35s cubic-bezier(.2,.7,.1,1);opacity:0}
+.cursor{position:fixed;left:0;top:0;z-index:60;will-change:transform;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;mix-blend-mode:difference;pointer-events:none;display:grid;place-items:center;transition:width .35s cubic-bezier(.2,.7,.1,1),height .35s cubic-bezier(.2,.7,.1,1),margin .35s cubic-bezier(.2,.7,.1,1);opacity:0}
 .cursor span{font-size:13px;color:#000;opacity:0;transition:opacity .2s}
 .cursor.big{width:92px;height:92px;margin:-46px 0 0 -46px}
 .cursor.big span{opacity:1}
@@ -425,6 +425,11 @@ const projects = [
    notes:["Sightline study: every seat coloured by its C value, with each rake designed row by row up to the 34° limit","Overshadowing: sun on the pitch through the year, and what a full height north stand would do to Havelock Square","A build sequence from demolition to handover, with the piles, precast units, steel and polycarbonate that went into each stage","Section cuts in any direction, and a rain exposure check by wind direction","Five floors you can lift apart, fitted out rooms, and a walk from a fully fitted home dressing room out through the players' tunnel","Match day crowd timeline, a concert layout, and the old Lansdowne Road ground overlaid on the new one","Dense Dublin 4 context: Havelock Square, the Dodder, the DART line and Dublin Bay"],
    tools:"JavaScript, three.js, HTML and CSS", credit:"Designed by architects Populous with Scott Tallon Walker. Software by Michael Daly. A study of the existing stadium, not an official stadium resource.",
    image:"images/aviva.jpg", demo:"aviva-stadium/index.html", demoNote:"The full interactive model. Try Studies, Your seat and the level strip.", gallery:["images/aviva-sightlines.jpg","images/aviva-seat.jpg","images/aviva-dressing.jpg","images/aviva-tunnel.jpg","images/aviva-build.jpg"], links:[]},
+  {types:["architecture","software"], title:"TGD Check", sub:"Irish Building Regulations checker for IFC models", year:"2026",
+   desc:"A browser app that reads an IFC model exported from Revit or ArchiCAD and checks it against the Irish Technical Guidance Documents for Parts B, F, G, K, L and M. It cuts floor plans from the 3D model, marks every problem on them, and produces a report an architectural technologist could take into a design review. The model never leaves your computer.",
+   notes:["Door widths, corridor widths and accessible WCs against TGD M, and stair rise, going, pitch and guarding against TGD K","Escape routes: walking distance from every point of every room to the nearest exit, measured over the plans for TGD B","Fire doors checked against the walls they sit in, and fire stopping where services cross fire resisting walls in a linked services model","Purge ventilation for every room against TGD F, and WCs and basins against the occupancy for TGD G","U values for each construction type against TGD L, worked out from the wall layers where none is recorded","An issue register with BCF export for Revit and Solibri, a fabric schedule, and a printable report"],
+   tools:"JavaScript, IFC, SVG, HTML and CSS", credit:"Results are indicative and not a certificate of compliance.",
+   image:"images/tgd-check.jpg", demo:"tgd-check/index.html", demoNote:"The full app with a sample office model. Open your own IFC file to check it.", gallery:["images/tgd-check-app.jpg","images/tgd-check-travel.jpg","images/tgd-check-register.jpg","images/tgd-check-report.jpg"], links:[]},
   {types:["architecture","software"], title:"Studio House", sub:"Family home design, with an interactive 3D site", year:"2023",
    desc:"My Year 1 architectural technology studio project at SETU: a two storey, four bedroom family home in dark stone and grey render under slate roofs, with a single storey west wing and a roof terrace. I documented it from site plan to construction details and services, then built an interactive 3D site to present it.",
    notes:["A 25 sheet drawing set, from the site plan and GA plans to sections, construction details and services layouts","Cavity block walls with 150 mm insulation, strip foundations with radon protection, and a cut timber slate roof","Watch each construction stage go together on the 3D model, from foundations to roof","Sun study, daylight map, rainwater and section cuts matched to the drawn sections","Services shown working in the house: zoned underfloor heating, MVHR ventilation and power","A walkthrough from the front door, a room schedule, and a viewer for every drawing sheet"],
@@ -933,11 +938,12 @@ if(matchMedia('(hover: hover) and (pointer: fine)').matches){
   document.documentElement.classList.add('dot');
   document.addEventListener('pointerleave', () => cur.style.opacity = 0);
   document.addEventListener('pointerenter', () => cur.style.opacity = 1);
-  let cx = -100, cy = -100, x = -100, y = -100;
+  let x = -100, y = -100;
   addEventListener('pointermove', e => { x = e.clientX; y = e.clientY; cur.style.opacity = 1; }, {passive:true});
   document.addEventListener('pointerover', e => cur.classList.toggle('big', !!e.target.closest('[data-cursor]')));
-  const follow = () => { cx += (x-cx)*.2; cy += (y-cy)*.2; cur.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(follow); };
-  requestAnimationFrame(follow);
+  let queued = false;
+  const place = () => { queued = false; cur.style.transform = `translate3d(${x}px,${y}px,0)`; };
+  addEventListener('pointermove', () => { if(!queued){ queued = true; requestAnimationFrame(place); } }, {passive:true});
 }
 
 /* ---------- full-screen viewer ---------- */

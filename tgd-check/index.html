@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TGD Check</title>
+<meta name="description" content="Check an IFC building model against Irish Building Regulations (Parts B, F, G, K, L and M), with marked-up floor plans, entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F4A3D'/%3E%3Crect x='7' y='7' width='18' height='18' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='23' cy='9' r='6' fill='%23D2232A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a checker's marked-up drawing: exact, quiet, red pen only where something is wrong.
+   IDEA: a drawing sheet lying on a green cutting mat, with a title block and an issue register.
+   PICTURE: the floor plan itself, with revision clouds and numbered issue tags.
+   COLOUR and TYPE: mat green, sheet white, drawing ink, checker red, ochre review, stamp blue for passes; Archivo, expanded for titles.
+   LAYOUT: header on the mat; sheet = drawing + title block column; issue register sheet below; stacks on phones. */
+:root{color-scheme:light dark;
+--mat:light-dark(#1F4A3D,#0E1F19);--grid:light-dark(rgba(255,255,255,.07),rgba(255,255,255,.045));--onmat:light-dark(#E6EEE9,#C5D3CB);--onmat2:light-dark(#A9C2B6,#7F978B);
+--sheet:light-dark(#FFFFFF,#151A18);--tint:light-dark(#F3F5F4,#1C2220);--ink:light-dark(#1B1F1D,#E3E9E5);--muted:light-dark(#5C6661,#98A39E);--rule:light-dark(#D6DCD9,#2B3431);
+--fail:light-dark(#D2232A,#FF6F6F);--warn:light-dark(#A85F00,#E8B04B);--pass:light-dark(#2348A8,#8FA7FF);--skip:light-dark(#6B7370,#8C9590);
+--shadow:0 1px 0 rgba(0,0,0,.18),0 10px 30px -12px rgba(0,0,0,.45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;
+background:var(--mat);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+h1,h2,h3{margin:0;font-stretch:118%;font-weight:700;line-height:1.1;letter-spacing:-.01em;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pass);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.desk{max-width:1440px;margin:0 auto;padding:0 max(2.5vw,12px) 28px;display:grid;gap:clamp(14px,2vw,24px)}
+.sheet{background:var(--sheet);box-shadow:var(--shadow);border-radius:3px}
+.ghost{min-height:40px;padding:0 14px;border:1px solid var(--rule);background:var(--sheet);border-radius:3px;cursor:pointer;font-weight:600}
+.ghost:hover{border-color:var(--ink)}
+.primary{min-height:44px;padding:0 20px;border-radius:3px;border:0;background:var(--ink);color:var(--sheet);font-weight:700;cursor:pointer}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.textbtn{background:none;border:0;cursor:pointer;font-weight:600;color:var(--muted);min-height:40px;padding:0 4px}
+.textbtn:hover{color:var(--ink)}
+.pill{display:inline-block;padding:1px 9px;border-radius:2px;font-size:12px;font-weight:700;white-space:nowrap;border:1.5px solid currentColor}
+.pill.pass{color:var(--pass)}.pill.fail{color:var(--fail)}.pill.warn{color:var(--warn)}.pill.skip,.pill.acc{color:var(--skip)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:2px;background:var(--tint);color:var(--muted);white-space:nowrap;vertical-align:1px}
+.issue-no{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:12px;color:#fff;font-size:12px;font-weight:700;margin-right:8px;vertical-align:2px}
+.issue-no.fail{background:var(--fail)}.issue-no.warn{background:var(--warn)}.issue-no.acc{background:var(--skip)}
+:root[data-theme=dark] .issue-no{color:#151A18}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .issue-no{color:#151A18}}
+.linkish{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;font-weight:600}
+.linkish:hover{text-decoration-color:var(--ink)}
+a.clause{color:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+a.clause:hover{text-decoration-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.topbar{max-width:1440px;margin:0 auto;padding:18px max(2.5vw,12px) 16px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;color:var(--onmat)}
+.mark{display:flex;align-items:center;gap:12px;margin-right:auto}
+.mark svg{flex:none}
+.mark h1{font-size:clamp(24px,2.6vw,30px);font-stretch:125%;font-weight:800;color:#fff}
+:root[data-theme=dark] .mark h1{color:var(--onmat)}
+.mark p{margin:0;font-size:14px;color:var(--onmat2);line-height:1.3}
+.matbtn{background:none;border:0;color:var(--onmat);font-weight:600;cursor:pointer;min-height:44px;padding:0 6px;text-decoration:underline;text-decoration-color:var(--onmat2);text-underline-offset:4px}
+.matbtn:hover{color:#fff}
+.linkbtn{position:relative;display:inline-flex;align-items:center}
+.linkbtn input{position:absolute;width:1px;height:1px;opacity:0}
+.linkbtn:focus-within{outline:2px solid #fff;outline-offset:2px}
+.open{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:3px;background:#fff;color:#1B1F1D;font-weight:600;cursor:pointer;border:0;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.open:hover{background:#EEF3F0}
+.open input{position:absolute;width:1px;height:1px;opacity:0}
+.open:focus-within{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:600px){.topbar{padding-block:12px}.mark p{display:none}}
+.dropping::after{content:"Drop to check this model";position:fixed;inset:12px;border:2px dashed #fff;border-radius:6px;background:rgba(14,31,25,.85);color:#fff;display:grid;place-items:center;font:700 clamp(22px,3vw,34px)/1 Archivo,sans-serif;font-stretch:118%;z-index:50;pointer-events:none}
+</style>
+<header class="topbar">
+  <div class="mark">
+    <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="3" fill="#fff"/><path d="M8 30V9h14v8h8v13z" fill="none" stroke="#1B1F1D" stroke-width="2.4"/><path d="M15 30v-6.5a4.5 4.5 0 0 1 4.5-4.5" fill="none" stroke="#1B1F1D" stroke-width="1.2" stroke-dasharray="2 1.6"/><circle cx="28.5" cy="9.5" r="6" fill="#D2232A"/><path d="M28.5 6.6v3.6M28.5 12v.4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+    <div><h1>TGD Check</h1><p>IFC models against Irish Building Regulations, Parts B, F, G, K, L and M</p></div>
+  </div>
+  <button class="matbtn" type="button" id="openHelp">Help and privacy</button>
+  <button class="matbtn" type="button" id="openPractice">Practice details</button>
+  <button class="matbtn" type="button" id="openPRules">Practice rules</button>
+  <label class="matbtn linkbtn">Link services model<input type="file" id="linkFile" accept=".ifc,.ifczip,.IFC,.IFCZIP"></label>
+  <label class="open">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h7l3 3v11H3z M10 1v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    Open IFC file<input type="file" id="file" accept=".ifc,.ifczip,.IFC,.IFCZIP">
+  </label>
+</header>
+
+<main class="desk">
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:min(calc(100vh - 110px),880px);min-height:520px}
+@media(max-width:980px){.board{height:auto;min-height:0}}
+@media(max-width:980px){.board{grid-template-columns:minmax(0,1fr)}}
+.drawing{position:relative;min-height:0;border-right:1px solid var(--rule)}
+@media(max-width:980px){.drawing{border-right:0;border-bottom:1px solid var(--rule);height:min(70vh,560px);min-height:360px}}
+@media(max-width:600px){.drawing{height:420px;min-height:0}}
+.stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--sheet)}
+.stage:focus-visible{outline-offset:-4px}
+.stage.drag{cursor:grabbing}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.frame{position:absolute;inset:10px;border:1px solid var(--rule);pointer-events:none}
+.plan-msg{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;padding:24px;text-align:center;color:var(--muted);background:var(--sheet)}
+.plan-msg[hidden]{display:none}
+.plan-msg strong{color:var(--ink);font-size:18px;font-stretch:112%}
+.prog{width:min(360px,80%);height:6px;background:var(--tint);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ink);transition:width .2s}
+.caption{position:absolute;left:22px;top:20px;font-size:14px;font-weight:600;font-stretch:110%;pointer-events:none;background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:2px 4px}
+.tools{position:absolute;right:20px;top:20px;display:flex;gap:8px;align-items:flex-start}
+.zoom{display:grid;border:1px solid var(--rule);background:var(--sheet);border-radius:3px}
+.zoom button{width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:20px;line-height:1}
+.zoom button+button{border-top:1px solid var(--rule)}
+.zoom button:hover{background:var(--tint)}
+.nav{display:flex;align-items:center;border:1px solid var(--rule);background:var(--sheet);border-radius:3px}
+.nav[hidden]{display:none}
+.nav button{min-width:44px;height:44px;border:0;background:none;cursor:pointer;font-weight:600;padding:0 12px}
+.nav button:hover{background:var(--tint)}
+.nav span{font-size:13px;color:var(--muted);padding:0 4px;white-space:nowrap}
+.north{position:absolute;right:22px;bottom:18px;display:grid;justify-items:center;font-size:11px;font-weight:700;color:var(--ink);pointer-events:none}
+.north[hidden]{display:none}
+.north svg{transition:transform .2s}
+.scalebar{position:absolute;left:22px;bottom:20px;font-size:12px;color:var(--muted);pointer-events:none}
+.scalebar i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0;margin-bottom:3px;background:linear-gradient(90deg,var(--ink) 50%,transparent 50%) bottom/100% 3px no-repeat}
+.hover{position:absolute;left:0;top:0;z-index:5;max-width:260px;background:var(--ink);color:var(--sheet);padding:6px 10px;border-radius:3px;font-size:13px;pointer-events:none;display:grid}
+.hover[hidden]{display:none}
+.hover span{opacity:.8}
+@media(max-width:600px){.nav span{display:none}.caption{top:auto;bottom:52px;font-size:13px}}
+/* plan drawing, shared by the screen and the printed report */
+.planart .room{fill:var(--sheet);stroke:var(--rule);stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.planart .room.st-fail{fill:color-mix(in srgb,var(--fail) 9%,var(--sheet))}
+.planart .room.st-warn{fill:color-mix(in srgb,var(--warn) 10%,var(--sheet))}
+.planart .room.st-pass{fill:color-mix(in srgb,var(--pass) 7%,var(--sheet))}
+.planart .room.sel{stroke:var(--ink);stroke-width:2px}
+.planart .poche{fill:var(--ink)}
+.planart .wall-line{fill:none;stroke:var(--ink);stroke-width:1.6px;vector-effect:non-scaling-stroke}
+.planart .mask{fill:var(--sheet)}
+.planart .win{fill:none;stroke:var(--ink);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.planart .misc{fill:none;stroke:var(--skip);stroke-width:.6px;vector-effect:non-scaling-stroke}
+.planart .el{cursor:pointer}
+.planart .el .hit{fill:none;stroke:transparent;stroke-width:16px;vector-effect:non-scaling-stroke}
+.planart .el .ink,.planart .el .swing{fill:none;stroke:var(--muted);stroke-width:1.1px;vector-effect:non-scaling-stroke}
+.planart .el .swing{stroke-dasharray:3 3}
+.planart .st-pass .ink,.planart .st-pass .swing{stroke:var(--pass);stroke-width:2px}
+.planart .st-warn .ink,.planart .st-warn .swing{stroke:var(--warn);stroke-width:2px}
+.planart .st-fail .ink,.planart .st-fail .swing{stroke:var(--fail);stroke-width:2.2px}
+.planart .el.rail .ink{stroke:var(--muted);stroke-width:1.4px}
+.planart .el.rail.st-pass .ink{stroke:var(--pass)}.planart .el.rail.st-fail .ink{stroke:var(--fail);stroke-width:2.6px}.planart .el.rail.st-warn .ink{stroke:var(--warn)}
+.planart .el.sel .hit,.planart .el:hover .hit{stroke:color-mix(in srgb,var(--ink) 12%,transparent)}
+.planart .label{fill:var(--muted);font-family:Archivo,system-ui,sans-serif;font-weight:500;text-anchor:middle;pointer-events:none}
+.planart .dtag{display:none;fill:var(--ink);font-family:Archivo,system-ui,sans-serif;font-weight:600;text-anchor:middle;pointer-events:none}
+.planart.near .dtag{display:inline}
+.planart .cloud{fill:none;stroke-width:1.8px;vector-effect:non-scaling-stroke;pointer-events:none}
+.planart .st-fail .cloud{stroke:var(--fail)}
+.planart .st-warn .cloud{stroke:var(--warn);stroke-dasharray:5 4}
+.planart .marker{cursor:pointer;outline:none}
+.planart .tag circle{stroke:var(--sheet);stroke-width:1.5px;vector-effect:non-scaling-stroke}
+.planart .st-fail .tag circle{fill:var(--fail)}.planart .st-warn .tag circle{fill:var(--warn)}
+.planart .marker.resolved .cloud{stroke:var(--skip);stroke-dasharray:2 4}
+.planart .marker.resolved .tag circle{fill:var(--skip)}
+.planart .tag text{fill:#fff;font-family:Archivo,system-ui,sans-serif;font-weight:700;text-anchor:middle;pointer-events:none}
+:root[data-theme=dark] .planart .tag text{fill:#151A18}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .planart .tag text{fill:#151A18}}
+.planart .marker.sel .tag circle,.planart .marker:focus-visible .tag circle{stroke:var(--ink);stroke-width:3px}
+.planart .marker:focus-visible .cloud{stroke-width:3px}
+.planart .heat{image-rendering:pixelated;pointer-events:none}
+.heatbtn{min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:3px;background:var(--sheet);cursor:pointer;font-weight:600;font-size:14px}
+.heatbtn[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.heatbtn[hidden]{display:none}
+.heatkey{position:absolute;left:22px;top:46px;display:grid;gap:2px;font-size:13px;background:color-mix(in srgb,var(--sheet) 90%,transparent);padding:6px 8px;pointer-events:none}
+.heatkey[hidden]{display:none}
+.heatkey span{display:flex;align-items:center;gap:6px}
+.heatkey i{width:14px;height:10px;display:inline-block;opacity:.55}
+.heatkey .k-pass{background:var(--pass)}.heatkey .k-warn{background:var(--warn)}.heatkey .k-fail{background:var(--fail)}
+</style>
+<section class="sheet board" id="sheet" aria-label="Drawing">
+  <div class="drawing">
+    <div class="stage" id="stage" tabindex="0" aria-label="Floor plan. Use arrow keys to pan, plus and minus to zoom, Tab to move between issues.">
+      <svg id="planSvg" class="planart" role="group" aria-label="Floor plan. Elements that fail are clouded in red and numbered."></svg>
+    </div>
+    <div class="frame" aria-hidden="true"></div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="tools">
+      <div class="nav" id="issueNav" hidden>
+        <button type="button" id="prevIssue" aria-label="Previous issue">‹</button>
+        <span id="issuePos">Issues</span>
+        <button type="button" id="nextIssue" aria-label="Next issue">Next ›</button>
+      </div>
+      <button class="heatbtn" type="button" id="heatBtn" aria-pressed="false" hidden>Travel distances</button>
+      <div class="zoom">
+        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomFit" aria-label="Fit plan to view"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      </div>
+    </div>
+    <div class="scalebar" id="scalebar" aria-hidden="true"></div>
+    <div class="north" id="north" hidden aria-hidden="true" title="True north"><svg width="26" height="34" viewBox="0 0 26 34"><path d="M13 2 22 30 13 24 4 30z" fill="var(--ink)"/><path d="M13 2v22L4 30z" fill="var(--sheet)" stroke="var(--ink)" stroke-width="1.2"/></svg>N</div>
+    <div class="heatkey" id="heatKey" hidden></div>
+    <div class="hover" id="hover" hidden></div>
+    <div class="plan-msg" id="planMsg"><strong>Reading the sample model…</strong></div>
+  </div>
+
+<style>
+.tb{display:flex;flex-direction:column;font-size:14px;overflow-y:auto;min-height:0}
+@media(max-width:980px){.tb{overflow:visible}}
+.cell{padding:14px 18px;border-bottom:1px solid var(--rule)}
+.cell:last-child{border-bottom:0}
+.cell[hidden]{display:none}
+.cell>h2{font-size:12px;font-stretch:100%;font-weight:600;color:var(--muted);letter-spacing:.01em;margin-bottom:8px}
+.proj b{display:block;font-size:17px;font-stretch:110%;font-weight:700;overflow-wrap:anywhere;line-height:1.25}
+.proj p{margin:4px 0 0;color:var(--muted)}
+.proj .status{margin-top:8px;color:var(--ink)}
+.proj .status.err{color:var(--fail);font-weight:600}
+.linked{margin-top:10px;display:grid;gap:4px;font-size:13px}
+.linked div{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--tint);padding:4px 8px}
+.linked button{background:none;border:0;cursor:pointer;text-decoration:underline;color:var(--muted);font-size:13px;min-height:32px}
+.ready{border-left:4px solid var(--warn)}
+.ready ul{margin:0 0 10px;padding-left:18px}
+.ready li{margin-bottom:4px}
+.verdict{font-size:20px;font-stretch:112%;font-weight:700;line-height:1.2;margin:0 0 6px}
+.verdict-sub{margin:0 0 12px;color:var(--muted)}
+.compare{margin:0 0 12px;padding:8px 10px;background:var(--tint)}
+.cats{display:grid;gap:6px}
+.cat{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;align-items:center;background:none;border:0;padding:6px 0;text-align:left;cursor:pointer;font-size:14px}
+.cat:hover b{text-decoration:underline}
+.cat b{font-weight:600}
+.cat .counts{color:var(--muted)}
+.cat .counts .f{color:var(--fail);font-weight:600}.cat .counts .w{color:var(--warn);font-weight:600}
+.cat .bar{grid-column:1/-1;display:flex;height:5px;background:var(--tint)}
+.cat .bar i{display:block;height:100%}
+.dwgs{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.dwgs button{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:40px;padding:0 10px;border:0;background:none;cursor:pointer;text-align:left;border-radius:2px}
+.dwgs button:hover{background:var(--tint)}
+.dwgs button[aria-current=true]{background:var(--ink);color:var(--sheet);font-weight:600}
+.dwgs em{font-style:normal;font-size:13px;color:var(--fail);font-weight:600}
+.dwgs button[aria-current=true] em{color:inherit}
+.rules p{margin:0}
+.rules .changed{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--warn)}
+.info h3{font-size:17px;font-stretch:110%;line-height:1.25;overflow-wrap:anywhere}
+.info .sub{color:var(--muted);margin:2px 0 10px}
+.info ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
+.info li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:baseline}
+.info li small{grid-column:2;color:var(--muted);font-size:13px}
+.info .empty-info{color:var(--muted);margin:0}
+.info .partial{font-size:13px;color:var(--muted);border-left:3px solid var(--rule);padding-left:8px;margin:0 0 12px}
+.info .src{font-size:13px;color:var(--muted);margin:0 0 12px;overflow-wrap:anywhere}
+.decide{display:grid;gap:8px;border-top:1px solid var(--rule);padding-top:12px;margin-top:4px}
+.decide label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.decide select,.decide input,.decide textarea{min-height:40px;border:1px solid var(--rule);border-radius:3px;padding:6px 8px;background:var(--sheet);font-size:16px;color:var(--ink)}
+.decide textarea{min-height:64px;resize:vertical}
+.decide .row{display:flex;flex-wrap:wrap;gap:8px}
+.decide .saved{font-size:13px;color:var(--pass);min-height:1em}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend svg{flex:none}
+</style>
+  <aside class="tb" aria-label="Title block">
+    <div class="cell proj">
+      <h2>Model</h2>
+      <b id="fileName">sample-office.ifc</b>
+      <p id="modelFacts"></p>
+      <p class="status" id="status" role="status" aria-live="polite">Reading the sample model…</p>
+      <div class="linked" id="linked" hidden></div>
+    </div>
+    <div class="cell ready" id="readyCell" hidden>
+      <h2>Model readiness</h2>
+      <div id="readiness"></div>
+      <button class="ghost" type="button" id="readyHelp">How to export from Revit</button>
+    </div>
+    <div class="cell" id="resultCell" hidden>
+      <h2>Result</h2>
+      <p class="verdict" id="verdict"></p>
+      <p class="verdict-sub" id="verdictSub"></p>
+      <p class="compare" id="compare" hidden></p>
+      <div class="cats" id="cats"></div>
+    </div>
+    <div class="cell" id="dwgCell" hidden>
+      <h2>Drawings</h2>
+      <ul class="dwgs" id="storeys"></ul>
+    </div>
+    <div class="cell info" id="planInfo" aria-live="polite"><p class="empty-info">Select an issue tag, door, stair or room on the plan to see its checks.</p></div>
+    <div class="cell rules">
+      <h2>Rules</h2>
+      <p id="rulesSummary"></p>
+      <button class="ghost" type="button" id="editRules">Edit rules</button>
+    </div>
+    <div class="cell">
+      <div class="legend" aria-label="Legend">
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 7a3 3 0 0 1 4-3a3 3 0 0 1 5-1a3 3 0 0 1 5 1a3 3 0 0 1 4 3a3 3 0 0 1-4 3a3 3 0 0 1-5 1a3 3 0 0 1-5-1a3 3 0 0 1-4-3z" fill="none" stroke="var(--fail)" stroke-width="1.5"/></svg>Fails</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><ellipse cx="11" cy="7" rx="9" ry="5" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Needs review</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 7h18" stroke="var(--pass)" stroke-width="2.5"/></svg>Passes</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><ellipse cx="11" cy="7" rx="9" ry="5" fill="none" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="1.5 2.5"/></svg>Accepted</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 7h18" stroke="var(--muted)" stroke-width="1"/></svg>Not checked</span>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<style>
+.register{padding:clamp(18px,2.4vw,30px)}
+.reg-head{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin-bottom:14px}
+.reg-head h2{font-size:clamp(24px,2.6vw,30px);margin-right:auto}
+.reg-head .acts{display:flex;flex-wrap:wrap;gap:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:0 2px;border-bottom:1px solid var(--rule);margin-bottom:14px}
+.tabs button{flex:0 0 auto;background:none;border:0;border-bottom:2.5px solid transparent;padding:0 14px;min-height:46px;cursor:pointer;white-space:nowrap;color:var(--muted);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs em{font-style:normal;font-size:12px;color:var(--fail);margin-left:6px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.chip{min-height:40px;padding:0 12px;border-radius:3px;border:1px solid var(--rule);background:var(--sheet);cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--sheet);font-weight:600}
+.filters select,.filters input{min-height:40px;border:1px solid var(--rule);border-radius:3px;padding:0 10px;background:var(--sheet);font-size:16px}
+.filters input{flex:1 1 200px}
+.regcount{font-size:13px;color:var(--muted);margin:0 0 8px}
+.copied{font-size:14px;color:var(--pass)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+caption{text-align:left}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:13px;padding:8px 10px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.num{white-space:nowrap}
+td .src{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+td.no{width:52px}
+tr.sub td{background:var(--tint);border-bottom-color:var(--sheet);padding-block:6px}
+tr.sub td:first-child{border-left:3px solid var(--rule)}
+.expand{background:none;border:1px solid var(--rule);border-radius:3px;min-height:32px;padding:0 8px;cursor:pointer;font-size:13px;margin-top:6px}
+.copyid{background:none;border:0;padding:0;margin-left:4px;cursor:pointer;color:var(--muted);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.copyid:hover{color:var(--ink)}
+tr.flash td{background:color-mix(in srgb,var(--pass) 10%,var(--sheet))}
+@media (prefers-reduced-motion:no-preference){tr.flash td{animation:flash 1.6s ease-out}}
+@keyframes flash{from{background:color-mix(in srgb,var(--pass) 28%,var(--sheet))}}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--rule)}
+.filebtn{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn:focus-within{outline:2px solid var(--pass);outline-offset:2px}
+.comments{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px;font-size:13px}
+.comments li{display:block;border-left:3px solid var(--rule);padding-left:8px}
+.comments b{font-weight:600}
+</style>
+<section class="sheet register" id="detail" aria-labelledby="regTitle">
+  <div class="reg-head">
+    <h2 id="regTitle">Issue register</h2>
+    <div class="acts">
+      <button class="primary" type="button" id="openReport">Report</button>
+      <button class="ghost" type="button" id="dlBcf">Export BCF</button>
+      <label class="ghost filebtn">Import BCF<input type="file" id="bcfFile" accept=".bcf,.bcfzip"></label>
+      <button class="ghost" type="button" id="dlFabric">Fabric schedule</button>
+      <button class="ghost" type="button" id="copyCsv">Copy CSV</button>
+      <button class="ghost" type="button" id="dlCsv">Download CSV</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" id="tabs" aria-label="Element types"></div>
+  <div id="panel" role="tabpanel" tabindex="-1">
+    <div class="filters">
+      <div id="chips" role="group" aria-label="Filter by result" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <select id="storey" aria-label="Storey"></select>
+      <input type="search" id="search" placeholder="Search name, ID, issue number or note" aria-label="Search">
+      <button class="ghost" id="clearFilters" type="button" hidden>Clear filters</button>
+      <span class="copied" id="copied" role="status"></span>
+    </div>
+    <p class="regcount" id="regCount" aria-live="polite"></p>
+    <div id="table"></div>
+  </div>
+</section>
+
+</main>
+
+<style>
+dialog{border:0;padding:0;border-radius:3px;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow);width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog.wide{width:min(760px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(10,24,19,.6)}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--rule)}
+.dlg-head h2{font-size:22px}
+.x{width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:22px;flex:none}
+.dlg-body{padding:6px 20px 20px;overflow-y:auto;flex:1}
+.dlg-body h3{font-size:15px;font-stretch:110%;margin:20px 0 10px}
+.dlg-body p,.dlg-body li{max-width:68ch}
+.dlg-body ol,.dlg-body ul{padding-left:20px}
+.field{display:grid;gap:4px;margin-bottom:12px;font-size:14px}
+.field input,.field select{min-height:44px;font-size:16px;border:1px solid var(--rule);border-radius:3px;padding:0 10px;background:var(--sheet);width:100%}
+.field small{color:var(--muted);font-size:13px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule);border-radius:3px;overflow:hidden;margin-top:14px}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;font-size:14px;text-align:center;padding:4px 8px;font-weight:600}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:var(--ink);color:var(--sheet)}
+.seg label:has(input:focus-visible){outline:2px solid var(--pass);outline-offset:-3px}
+.check{display:flex;gap:10px;align-items:flex-start;min-height:44px;font-size:14px;padding-top:10px}
+.check input{width:20px;height:20px;accent-color:var(--ink);flex:none;margin:1px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details.adv{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
+details.adv summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.dlg-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--rule)}
+.hint-box{background:var(--tint);padding:10px 12px;font-size:14px;margin:12px 0}
+.logo-prev{max-height:48px;max-width:200px;display:block;margin:6px 0}
+.cov{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 4px}
+.cov th{text-align:left;color:var(--muted);font-size:13px;border-bottom:1.5px solid var(--ink);padding:6px 8px}
+.cov td{border-bottom:1px solid var(--rule);padding:8px;vertical-align:top}
+.lvl{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:2px;white-space:nowrap;border:1.5px solid currentColor}
+.lvl.partial{color:var(--pass)}.lvl.readiness{color:var(--warn)}.lvl.none{color:var(--skip)}
+.dlg-head,.dlg-foot{flex:none}
+.helptabs{flex:none;display:flex;gap:2px;border-bottom:1px solid var(--rule);padding:0 20px;overflow-x:auto}
+.helptabs button{background:none;border:0;border-bottom:2.5px solid transparent;min-height:44px;padding:0 12px;cursor:pointer;font-weight:600;color:var(--muted);white-space:nowrap}
+.helptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.prlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.prlist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--rule);padding:8px 10px;border-radius:3px}
+.prlist li small{grid-column:2/-1;color:var(--muted);font-size:13px}
+.prlist input{width:20px;height:20px;accent-color:var(--ink)}
+.prlist .acts{display:flex;gap:6px}
+.prlist .acts button{background:none;border:0;cursor:pointer;text-decoration:underline;min-height:32px;font-size:13px}
+.prform .row2{align-items:start}
+.prerr{color:var(--fail);font-weight:600;font-size:14px;margin:0 0 8px;min-height:1em}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prex{display:flex;flex-wrap:wrap;gap:8px}
+.prex button{min-height:40px;border:1px dashed var(--rule);background:none;border-radius:3px;padding:0 12px;cursor:pointer;font-size:14px}
+</style>
+
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="dlg-head"><h2 id="rulesTitle">Rules</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="dlg-body">
+    <div class="seg" role="radiogroup" aria-label="Building type">
+      <label><input type="radio" name="buildingType" value="nondwelling"><span>Other than a dwelling</span></label>
+      <label><input type="radio" name="buildingType" value="dwelling"><span>Dwelling</span></label>
+    </div>
+    <h3>Doors, TGD M</h3>
+    <div class="row2">
+      <label class="field">External minimum (mm)<input type="number" id="externalDoorMin" inputmode="numeric"></label>
+      <label class="field">Internal minimum (mm)<input type="number" id="internalDoorMin" inputmode="numeric"></label>
+    </div>
+    <label class="field">Overall width to effective clear width deduction (mm)
+      <input type="number" id="clearWidthDeduction" inputmode="numeric">
+      <small>Used only when the model has no clear-width value. Estimated widths within this margin of the limit are marked for review.</small></label>
+    <h3>Stairs, TGD K and TGD M</h3>
+    <label class="field">Default stair category (TGD K Table 1)<select id="stairCategory"></select><small id="stairHint"></small></label>
+    <label class="check"><input type="checkbox" id="checkAmbulant"><span>Also check ambulant stair limits (TGD M 1.3.4.3) on stairs that are not private</span></label>
+    <h3>Accessible WC, TGD M 1.4.5</h3>
+    <label class="field">Minimum room size<select id="wcMinArea">
+      <option value="4.5">1800 × 2500 mm (4.5 m²)</option>
+      <option value="3.3">1500 × 2200 mm (3.3 m²), floors of 200 m² or less</option>
+    </select></label>
+    <h3>Guarding, TGD K Diagram 6</h3>
+    <label class="check"><input type="checkbox" id="checkGuarding"><span>Check guarding and handrail heights</span></label>
+    <div class="row2">
+      <label class="field">On stairs and ramps (mm)<input type="number" id="guardStairMin" inputmode="numeric"></label>
+      <label class="field">Landings and floor edges (mm)<input type="number" id="guardOtherMin" inputmode="numeric"></label>
+    </div>
+    <label class="field">External balconies and roof edges (mm)<input type="number" id="guardExternalMin" inputmode="numeric"></label>
+    <h3>From the plans, TGD M and TGD K</h3>
+    <label class="check"><input type="checkbox" id="checkGeometry"><span>Measure corridors, WC turning spaces, the space beside door leading edges, stair widths, headroom and ramps from the model’s geometry</span></label>
+    <div class="row2">
+      <label class="field">Corridor minimum (mm)<input type="number" id="corridorMin" inputmode="numeric"></label>
+      <label class="field">WC turning space<select id="turningSize"><option value="auto">From the building’s floor area</option><option value="1800">1800 × 1800 mm</option><option value="1500">1500 × 1500 mm</option></select></label>
+    </div>
+    <div class="row2">
+      <label class="field">Stair headroom (mm)<input type="number" id="headroomMin" inputmode="numeric"></label>
+      <label class="field">Ambulant stair width (mm)<input type="number" id="stairWidthMin" inputmode="numeric"></label>
+    </div>
+    <h3>Escape routes, TGD B Volume 1</h3>
+    <label class="check"><input type="checkbox" id="checkEscape"><span>Measure travel distances over the plans and check occupancy, exit widths and compartment areas (buildings other than dwellings)</span></label>
+    <label class="field">Purpose group (TGD B Table 3 and Table 15)<select id="purposeGroup"></select></label>
+    <div class="row2">
+      <label class="field">Travel, one direction only (m)<input type="number" id="travelOneWay" inputmode="numeric"></label>
+      <label class="field">Travel, more than one direction (m)<input type="number" id="travelTwoWay" inputmode="numeric"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="sprinklered"><span>The building is fully sprinklered (larger compartments allowed)</span></label>
+    <label class="field">Walls that form compartments: fire rating of at least (minutes)<input type="number" id="compartmentMinRating" inputmode="numeric"></label>
+    <h3>Fire doors, TGD B</h3>
+    <label class="check"><input type="checkbox" id="checkFire"><span>Check that doors in fire-resisting walls have a fire rating at least as long as the wall’s</span></label>
+    <h3>Purge ventilation, TGD F</h3>
+    <label class="check"><input type="checkbox" id="checkVent"><span>Check that rooms people use have opening windows for purge ventilation</span></label>
+    <div class="row2">
+      <label class="field">Openable area, 1 / … of the floor area<input type="number" id="purgeDivisor" inputmode="numeric"></label>
+      <label class="field">Share of each window that opens (%)<input type="number" id="openablePct" inputmode="numeric"></label>
+    </div>
+    <label class="field">Rooms that do not need purge ventilation<input type="text" id="ventExcludePattern" spellcheck="false"><small>Words in the room name, separated by |.</small></label>
+    <h3>Sanitary provision, TGD G</h3>
+    <label class="check"><input type="checkbox" id="checkHygiene"><span>Count WCs, basins, baths, showers and sinks against what the building needs</span></label>
+    <h3>U-values, TGD L</h3>
+    <label class="check"><input type="checkbox" id="checkEnergy"><span>Check U-values of external walls, roofs, floors, windows and doors</span></label>
+    <p class="field"><small id="uHint"></small></p>
+    <label class="check"><input type="checkbox" id="uFromLayers"><span>Where no U-value is recorded, work one out from the material layers (ISO 6946, typical conductivities)</span></label>
+    <details class="adv">
+      <summary>Advanced</summary>
+      <label class="field">Exclude doors whose name contains
+        <input type="text" id="doorExcludePattern" spellcheck="false">
+        <small>Words separated by |. To exclude one door, select it on the plan and choose “Not applicable”.</small></label>
+      <label class="field">Rooms checked as corridors<input type="text" id="corridorPattern" spellcheck="false"><small>Words in the room name, separated by |.</small></label>
+      <label class="field">Rooms that are stairways (escape exits on upper floors)<input type="text" id="stairSpacePattern" spellcheck="false"></label>
+      <label class="field">Floor space per person for rooms not recognised from their name (m²)<input type="number" id="defaultLoadFactor" step="0.5" inputmode="decimal"><small>TGD B Table 2: 7 for offices, 5 for open-plan offices, 4 for shops.</small></label>
+    </details>
+  </div>
+  <div class="dlg-foot"><button class="textbtn" type="button" id="reset">Reset to TGD values</button><button class="primary" type="button" data-close>Done</button></div>
+</dialog>
+
+<dialog id="setup" aria-labelledby="setupTitle">
+  <div class="dlg-head"><h2 id="setupTitle">Set up this check</h2></div>
+  <div class="dlg-body">
+    <p id="setupFile"></p>
+    <div class="seg" role="radiogroup" aria-label="Building type">
+      <label><input type="radio" name="setupType" value="nondwelling"><span>Other than a dwelling</span></label>
+      <label><input type="radio" name="setupType" value="dwelling"><span>Dwelling</span></label>
+    </div>
+    <p class="hint-box" id="setupHint"></p>
+    <label class="field">Stair category for most stairs<select id="setupStairs"></select><small>You can set a different category for any stair later, from the plan.</small></label>
+  </div>
+  <div class="dlg-foot"><span></span><button class="primary" type="button" id="setupGo">Check the model</button></div>
+</dialog>
+
+<dialog id="ack" aria-labelledby="ackTitle">
+  <div class="dlg-head"><h2 id="ackTitle">Before you start</h2></div>
+  <div class="dlg-body">
+    <p>TGD Check reads the data and geometry stored in an IFC model and compares them with figures from TGD M 2022, TGD K 2014, TGD B Volume 1 (2024), TGD F 2019, TGD G 2008 and TGD L.</p>
+    <ul>
+      <li>It only sees what the model records. It cannot see what is built, and it cannot tell how the model was drawn.</li>
+      <li>Some checks are partial or measured from the plans. Door widths are often estimated, and escape distances ignore furniture.</li>
+      <li>A pass is not a certificate of compliance. A competent person still needs to review the design.</li>
+    </ul>
+    <p>Models are read on this computer. Nothing is uploaded.</p>
+    <label class="check"><input type="checkbox" id="ackBox"><span>I understand that results are indicative and are not a certificate of compliance.</span></label>
+  </div>
+  <div class="dlg-foot"><span></span><button class="primary" type="button" id="ackGo" disabled>Continue</button></div>
+</dialog>
+
+<dialog id="practice" aria-labelledby="practiceTitle">
+  <div class="dlg-head"><h2 id="practiceTitle">Practice details</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="dlg-body">
+    <p>These appear on reports and BCF exports. They are saved in this browser only.</p>
+    <label class="field">Practice name<input type="text" id="pName" autocomplete="organization"></label>
+    <label class="field">Checked by<input type="text" id="pChecker" autocomplete="name"></label>
+    <label class="field">Logo (PNG or JPG, up to 200 KB)<input type="file" id="pLogo" accept="image/png,image/jpeg"></label>
+    <img class="logo-prev" id="pLogoPrev" alt="" hidden>
+    <button class="textbtn" type="button" id="pLogoClear" hidden>Remove logo</button>
+    <p class="field"><small id="pMsg"></small></p>
+  </div>
+  <div class="dlg-foot"><span></span><button class="primary" type="button" data-close>Done</button></div>
+</dialog>
+
+<dialog id="prules" class="wide" aria-labelledby="prulesTitle">
+  <div class="dlg-head"><h2 id="prulesTitle">Practice rules</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="dlg-body">
+    <p>Your practice’s own checks, run on every model next to the TGD checks. They are saved in this browser. Export them to share with colleagues.</p>
+    <div id="prList"></div>
+    <h3 id="prFormTitle">Add a rule</h3>
+    <form id="prForm" class="prform">
+      <label class="field">Title<input type="text" name="title" placeholder="Doors have a fire rating"></label>
+      <div class="row2">
+        <label class="field">Applies to<input type="text" name="applies" placeholder="IfcDoor" spellcheck="false"><small>IFC classes, separated by commas: IfcDoor, IfcWall, IfcSpace, IfcWindow, IfcSlab…</small></label>
+        <label class="field">Only names containing<input type="text" name="nameFilter" placeholder="Optional" spellcheck="false"></label>
+      </div>
+      <div class="row2">
+        <label class="field">Test<select name="test"></select></label>
+        <label class="field">Property<input type="text" name="property" placeholder="FireRating" spellcheck="false"><small>A property name, or Pset.Property. Also OverallWidth on doors and windows.</small></label>
+      </div>
+      <div class="row2">
+        <label class="field">Value<input type="text" name="value" spellcheck="false"></label>
+        <label class="field">Upper value<input type="text" name="value2" spellcheck="false"><small>For “is between” only.</small></label>
+      </div>
+      <div class="row2">
+        <label class="field">Units<select name="unit"><option value="">As stored</option><option value="mm">Length in mm</option></select></label>
+        <label class="field">Result when it fails<select name="severity"><option value="warn">Review</option><option value="fail">Fail</option></select></label>
+      </div>
+      <label class="field">Note shown with the result<input type="text" name="note"></label>
+      <p class="prerr" id="prErr" role="alert"></p>
+      <div class="row-btns"><button class="primary" type="submit" id="prSave">Add rule</button><button class="ghost" type="button" id="prCancel" hidden>Cancel editing</button></div>
+    </form>
+    <h3>Examples</h3>
+    <div id="prExamples" class="prex"></div>
+  </div>
+  <div class="dlg-foot"><span class="row-btns"><button class="textbtn" type="button" id="prExport">Export rules</button><label class="textbtn filebtn">Import rules<input type="file" id="prImport" accept=".json,application/json"></label></span><button class="primary" type="button" data-close>Done</button></div>
+</dialog>
+
+<dialog id="help" class="wide" aria-labelledby="helpTitle">
+  <div class="dlg-head"><h2 id="helpTitle">Help and privacy</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="helptabs" role="tablist" id="helpTabs">
+    <button role="tab" type="button" aria-selected="true" aria-controls="h-export" id="ht-export">Exporting from Revit</button>
+    <button role="tab" type="button" aria-selected="false" aria-controls="h-checks" id="ht-checks">What is checked</button>
+    <button role="tab" type="button" aria-selected="false" aria-controls="h-privacy" id="ht-privacy">Privacy</button>
+  </div>
+  <div class="dlg-body">
+    <section id="h-export" role="tabpanel" aria-labelledby="ht-export">
+      <h3>Export an IFC that TGD Check can read</h3>
+      <ol>
+        <li>In Revit, open a 3D view that shows everything you want checked.</li>
+        <li>Go to File › Export › IFC, then click <b>Modify setup</b>.</li>
+        <li>On the General tab, choose IFC 4 Reference View or IFC 2x3 Coordination View 2.0.</li>
+        <li>On the Additional Content tab, tick <b>Export rooms in 3D views</b>.</li>
+        <li>On the Property Sets tab, tick <b>Export base quantities</b> and <b>Export IFC common property sets</b>.</li>
+        <li>Make sure doors have their Function set to Interior or Exterior. This becomes IsExternal in the IFC.</li>
+        <li>Name accessible WCs with “Accessible WC” in the room name.</li>
+        <li>Export, then open the .ifc (or .ifczip) in TGD Check.</li>
+      </ol>
+      <p>Revit menus differ a little between versions. If a setting is missing, look for the closest match.</p>
+    </section>
+    <section id="h-checks" role="tabpanel" aria-labelledby="ht-checks" hidden>
+      <h3>Every Technical Guidance Document</h3>
+      <p>An IFC model holds the building’s geometry and the data the designer recorded. Some parts of the Building Regulations can be checked from that; others depend on calculations, site conditions or workmanship that no model contains.</p>
+      <div id="coverage" class="scroll"></div>
+      <h3>Checks</h3>
+      <ul>
+        <li><b>Doors:</b> effective clear width against TGD M Table 3 (other than dwellings) or 3.2.2 and Table 5 (dwellings). If the model has no clear-width value, it is estimated from the overall width, and results close to the limit are marked for review.</li>
+        <li><b>Stairs and ramps:</b> rise, going, pitch and 2R + G against TGD K Table 1, and ambulant stair limits from TGD M 1.3.4.3. Stair width (TGD K 1.1.10, TGD M 1.3.4.3) and headroom (TGD K 1.1.9, 2 m above the pitch line) are measured from the geometry, as are ramp gradient, going and rise (TGD M Table 2). Landings and handrails are not checked.</li>
+        <li><b>Circulation:</b> corridor clear widths between walls (TGD M 1.3.3.3, or 900 mm in dwellings under 3.3.2.1), passing places on long corridors, the 300 mm clear space beside the leading edge of doors on the pull side (TGD M 1.2.4.2), and the largest clear turning square in accessible WCs once walls and sanitary fittings are taken out (TGD M 1.4.3). Corridors are found from room names.</li>
+        <li><b>Accessible WCs:</b> floor area against TGD M 1.4.5.</li>
+        <li><b>Escape routes (buildings other than dwellings):</b> walking distance from every point of every room to the nearest storey exit, measured over the plan around walls and through doors, against TGD B Table 3; the part of the route in one direction only; occupancy from TGD B Table 2; room and storey exit widths against Table 5, discounting each exit in turn; the number of exits (Table 4, 1.4.2.5); and compartment floor areas between fire-rated walls against Table 15. Exits are the external doors on a storey, or its stairs on storeys without one. The Travel distances button shades the plan by distance.</li>
+        <li><b>Fire stopping (linked services model):</b> where ducts, pipes and cable trays cross fire-resisting walls and floors, and whether a damper, collar or seal is modelled at the crossing. Link the services model with “Link services model”; both models need shared coordinates.</li>
+        <li><b>Guarding and handrails:</b> heights against TGD K Diagram 6 (900 mm on stairs and ramps, 1100 mm elsewhere; 900 mm inside a single dwelling) and handrails 900–1000 mm (TGD K 1.1.17).</li>
+        <li><b>Fire doors:</b> a door in a fire-resisting wall needs fire resistance. Where the door is rated lower than the wall, it is marked for review, because TGD B Vol 1 Table 36 allows E30 Sa in some positions.</li>
+        <li><b>U-values:</b> each construction type against TGD L Table 1, and the area-weighted average for each kind of element. Where no U-value is recorded, it is worked out from the material layers (ISO 6946) using typical conductivities, and marked as estimated. Implausible values (usually missing thermal properties in Revit) are marked for review. “Fabric schedule” exports areas, orientations and U-values for DEAP or NEAP.</li>
+        <li><b>Purge ventilation:</b> each room people use needs opening windows of at least 1/20 of its floor area (TGD F). Windows are matched to rooms on the plans, and an assumed share of each window opens (50% unless changed in Rules). Rooms with no window are marked for review, since they need mechanical ventilation.</li>
+        <li><b>Sanitary provision:</b> WCs, wash basins, baths, showers and sinks are counted (TGD G). A dwelling needs at least one of each kind; other buildings are compared with the occupancy worked out from room areas, using the BS 6465-1 workplace scale.</li>
+        <li><b>Practice rules:</b> your own property and naming checks, set up under “Practice rules”.</li>
+      </ul>
+      <h3>Working with the team</h3>
+      <ul>
+        <li><b>BCF both ways:</b> Export BCF opens the issues in Revit (BCF Manager), BIMcollab, Solibri or ACC. Each element keeps the same topic ID every time, so when the file comes back, Import BCF reads the comments and statuses. Topics closed or resolved there are marked accepted here, with the closing comment as the reason.</li>
+        <li><b>Certificate drafts:</b> in the report preview, choose a Disability Access Certificate or Fire Safety Certificate draft. They lay out the model’s schedules (doors, corridors, WCs, occupancy, travel distances, compartments, fire doors, fire stopping) under the headings of the application, with the parts the model cannot answer marked “To complete”.</li>
+      </ul>
+      <h3>Results</h3>
+      <ul>
+        <li><b>Fail:</b> the model's value does not meet the figure.</li>
+        <li><b>Review:</b> data is missing, estimated close to the limit, or implausible.</li>
+        <li><b>Pass:</b> the model's value meets the figure.</li>
+        <li><b>Excluded:</b> marked not applicable, or not on an accessible route.</li>
+        <li><b>Accepted:</b> an issue someone has accepted with a reason, for example a granted dispensation.</li>
+      </ul>
+    </section>
+    <section id="h-privacy" role="tabpanel" aria-labelledby="ht-privacy" hidden>
+      <h3>Your models stay on your computer</h3>
+      <p>TGD Check runs entirely in your web browser. When you open a model, it is read on this computer. It is not uploaded to any server, and TGD Check has no server to upload it to.</p>
+      <p>Decisions you make (excluded elements, accepted issues, rules), your practice details and the record of previous checks are saved in this browser's local storage, on this computer only. They are not shared between computers or with anyone else.</p>
+      <p>The page loads its typeface from Google Fonts. No model data is sent with that request.</p>
+      <button class="ghost" type="button" id="forgetAll">Delete everything saved in this browser</button>
+      <p class="field"><small id="forgetMsg"></small></p>
+    </section>
+  </div>
+</dialog>
+
+<style>
+.report{position:fixed;inset:0;z-index:60;background:var(--mat);overflow:auto;padding:16px}
+.report[hidden]{display:none}
+.rep-bar{max-width:900px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:var(--onmat)}
+.repmode{display:flex;align-items:center;gap:8px;font-weight:600}
+.repmode select{min-height:40px;border-radius:3px;border:0;padding:0 8px;font-size:15px}
+.rep-bar span{margin-right:auto}
+.rep-page{max-width:900px;margin:0 auto;background:#fff;color:#1B1F1D;padding:40px 44px;box-shadow:var(--shadow);color-scheme:light;
+--sheet:#fff;--ink:#1B1F1D;--muted:#5C6661;--rule:#D6DCD9;--tint:#F3F5F4;--fail:#D2232A;--warn:#A85F00;--pass:#2348A8;--skip:#6B7370}
+.rep-page h2{font-size:20px;margin:0 0 10px}
+.r-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;border-bottom:2px solid #1B1F1D;padding-bottom:16px;margin-bottom:20px}
+.r-brand{display:flex;gap:14px;align-items:center}
+.r-brand img{max-height:56px;max-width:180px}
+.r-brand b{display:block;font-size:22px;font-stretch:118%}
+.r-brand span{color:#5C6661}
+.r-meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin:0;font-size:14px}
+.r-meta dt{color:#5C6661}.r-meta dd{margin:0;overflow-wrap:anywhere}
+.r-sec{margin-bottom:26px;break-inside:avoid}
+.r-plan{break-before:page}
+.r-plan svg{width:100%;height:auto;max-height:820px;border:1px solid #D6DCD9}
+.r-cap{color:#5C6661;font-size:13px;margin:0 0 8px}
+.r-disc{background:#F3F5F4;padding:10px 12px;font-size:14px}
+.r-tbc{color:#8A5A00;font-weight:600}
+.r-sec h3{font-size:14px;margin:14px 0 6px}
+.r-warn{color:#A85F00}
+.r-src{font-size:13px;color:#5C6661}
+.r-tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0}
+.r-tbl th{border-bottom:1.5px solid #1B1F1D;color:#5C6661;white-space:nowrap;text-align:left;padding:6px}
+.r-tbl td{border-bottom:1px solid #D6DCD9;padding:6px;vertical-align:top}
+.r-issues tr{break-inside:avoid}
+.r-foot{border-top:1px solid #D6DCD9;padding-top:10px;color:#5C6661;font-size:12px}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  body>*:not(.report){display:none!important}
+  .report{position:static;padding:0;background:#fff;overflow:visible}
+  .rep-bar{display:none}
+  .rep-page{box-shadow:none;padding:0;max-width:none}
+}
+</style>
+<div class="report" id="report" hidden role="dialog" aria-modal="true" aria-labelledby="repTitle">
+  <div class="rep-bar"><span id="repTitle">Report preview</span><label class="repmode">Report<select id="repMode"><option value="check">Compliance check</option><option value="dac">Disability Access Certificate draft</option><option value="fsc">Fire Safety Certificate draft</option></select></label><span id="repMsg" role="status"></span><button class="open" type="button" id="printReport">Print or save as PDF</button><button class="matbtn" type="button" id="closeReport">Close</button></div>
+  <article class="rep-page" id="repPage"></article>
+</div>
+
+<style>
+.foot{max-width:1440px;margin:0 auto;padding:8px max(2.5vw,12px) 36px;color:var(--onmat2);font-size:14px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+@media(max-width:760px){.foot{grid-template-columns:minmax(0,1fr)}}
+.foot p{margin:0 0 10px;max-width:72ch}
+.foot strong{color:var(--onmat)}
+.foot ul{margin:0;padding-left:18px}
+.foot a{color:var(--onmat)}
+</style>
+<footer class="foot">
+  <div>
+    <p><strong>Indicative only.</strong> TGD Check reads the data stored in the model. It cannot see what is built or how the model was drawn, and a pass is not a certificate of compliance. Check the full guidance documents and have a competent person review the design.</p>
+    <p>Models are read on this computer and never uploaded. Decisions and practice details are saved in this browser only.</p>
+  </div>
+  <div>
+    <p><strong>Sources</strong></p>
+    <ul>
+      <li><a href="https://www.gov.ie/en/publication/263ee-technical-guidance-document-b-fire-safety">TGD B Fire Safety, Volume 1 (2024) and Volume 2</a></li>
+      <li><a href="https://www.gov.ie/en/publication/62f06-technical-guidance-document-f-ventilation">TGD F Ventilation, 2019</a></li>
+      <li><a href="https://www.gov.ie/en/publication/d1ec3-technical-guidance-document-g-hygiene">TGD G Hygiene, 2008</a></li>
+      <li><a href="https://www.gov.ie/en/publication/6b632-technical-guidance-document-k-stairways-ladders-ramps-and-guards">TGD K Stairways, Ladders, Ramps and Guards, 2014</a></li>
+      <li><a href="https://www.gov.ie/en/publication/d82ea-technical-guidance-document-l-conservation-of-fuel-and-energy-dwellings">TGD L Conservation of Fuel and Energy, 2022</a></li>
+      <li><a href="https://www.gov.ie/en/department-of-housing-local-government-and-heritage/publications/technical-guidance-document-l-conservation-of-fuel-and-energy-buildings-other-than-dwellings/">TGD L Conservation of Fuel and Energy, Buildings other than Dwellings</a></li>
+      <li><a href="https://www.gov.ie/en/department-of-housing-local-government-and-heritage/publications/technical-guidance-document-m-access-and-use/">TGD M Access and Use, 2022</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
