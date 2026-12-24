@@ -379,8 +379,9 @@ footer b{color:var(--ink)}
 'use strict';
 // build after the hero has painted, so the page shows straight away and the 3D model is made while you read
 addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>setTimeout(boot,30)));
-function boot(){
+async function boot(){
 const $=id=>document.getElementById(id);
+const step=t=>{const l=$('loading');if(l)l.textContent=t+'…';return new Promise(r=>setTimeout(r,0))};
 // ================= the rules =================
 // world metres from the centre spot: x east, z south. Angle a: 0 = east, π/2 = south, π = west, -π/2 = north
 const GW=203,GD=189.9,RIDGE=47.65,D2R=Math.PI/180;
@@ -453,14 +454,14 @@ const GATES=[{n:'Red',c:'#e5534b',deg:-62,w:'Bath Avenue and the Dodder bank, in
  {n:'Orange',c:'#f0953f',deg:138,w:'Lansdowne Lane, off Shelbourne Road, at the south-west corner.'},{n:'Green',c:'#4caf6e',deg:100,w:'Lansdowne Road, at the South Stand, beside the main reception.'},{n:'Purple',c:'#a875e0',deg:20,w:'Herbert Road, for the East Stand.'}];
 // ================= three.js =================
 // phones and tablets get a lighter setup: lower resolution, a smaller shadow map, a smaller city with no far trees or chimneys
-const MOB=matchMedia('(pointer:coarse)').matches||innerWidth<820;let PR=Math.min(devicePixelRatio,MOB?1.5:2);
+const MOB=matchMedia('(pointer:coarse)').matches||innerWidth<820;let PR=Math.min(devicePixelRatio,1.5);
 const canvas=$('c'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(PR);renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOB?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,1,16000);
 const world=new THREE.Group();scene.add(world);
 const hemi=new THREE.HemisphereLight(0xdde8f0,0x4a4a40,.2);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff1dc,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?2048:4096,MOB?2048:4096);
+const sun=new THREE.DirectionalLight(0xfff1dc,1.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-250,right:250,top:250,bottom:-250,near:10,far:1300});sun.shadow.bias=-.0003;sun.shadow.normalBias=.5;scene.add(sun,sun.target);
 const flood=new THREE.SpotLight(0xf4f6ff,0,0,.75,.6,1);flood.position.set(0,150,0);flood.target.position.set(0,0,0);scene.add(flood,flood.target);
 const o3=new THREE.Object3D(),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -512,12 +513,17 @@ const SEATS=[],ROOMS=[],TIERF={},SEATN={};
 const DB=G.map(()=>Builder()),SB=G.map(()=>Builder());
 const PROXY=new THREE.MeshBasicMaterial({visible:false});
 
+await step('Seating the stands');
 // ---------- tiers: real stepped rows, 0.8 m deep, with every seat modelled ----------
 const ROW=.76,SEATW=.46;
 // AVIVA in white seats on the lower tiers of the East and South Stands: [centre angle, half-width]; reads left to right from the pitch
 const AVW=[[0,.34],[Math.PI/2,.27]];
+function noUnder(g){const P0=g.attributes.position.array,N0=g.attributes.normal.array,P1=[],N1=[];for(let t=0;t<P0.length;t+=9){if(N0[t+1]<-.9&&N0[t+4]<-.9&&N0[t+7]<-.9)continue;for(let k=0;k<9;k++){P1.push(P0[t+k]);N1.push(N0[t+k])}}
+ const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P1,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N1,3));return o}
 const seatGeo=(()=>{const b=Builder();b.box(ID,.46,.07,.42,0,.44,.05,'#fff');b.box(ID,.46,.44,.05,0,.72,-.18,'#fff',0,-.14);b.box(ID,.08,.42,.08,0,.21,-.06,'#fff');b.box(ID,.05,.05,.38,-.25,.6,.0,'#fff');
- const m=b.mesh(null,false);return m.geometry})();
+ return noUnder(b.mesh(null,false).geometry)})();
+// the same seat in two parts (pan and back) for when the stands are seen from further away: a third of the triangles
+const seatGeoLo=(()=>{const b=Builder();b.box(ID,.46,.07,.42,0,.44,.05,'#fff');b.box(ID,.46,.44,.05,0,.72,-.18,'#fff',0,-.14);return noUnder(b.mesh(null,false).geometry)})();
 const avivaMask=(()=>{const c=document.createElement('canvas');c.width=420;c.height=90;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,420,90);x.fillStyle='#fff';x.font='900 92px Arial Black, Archivo, Arial, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('AVIVA',210,50);
  const d=x.getImageData(0,0,420,90).data;return(u,v)=>{const px=Math.floor(u*419),py=Math.floor(v*89);return d[(py*420+px)*4]>128}})();
 const TUNK=a=>Math.abs(Math.atan2(Math.sin(a-Math.PI),Math.cos(a-Math.PI)))*(rIn(a)+4)>=2.6;
@@ -544,13 +550,14 @@ function tier(i,t){const SD=[];const T=TIERS[t],keepT=a=>t==='low'||full(a)>(t==
     o3.position.set(p[0],rowY(a,k),p[2]);o3.scale.set(1,1,1);o3.updateMatrix();ms.push(o3.matrix.clone());SD.push(p[0],rowY(a,k),p[2],rowY(a,k)-(k?rowY(a,k-1):yAt(a,0)));
     let wht=false;if(t==='low')AVW.forEach(([c0,hw])=>{const da=Math.atan2(Math.sin(a-c0),Math.cos(a-c0));if(Math.abs(da)<hw){const td=tD(a),v=1-(d-td*.1)/(td*.8);if(v>0&&v<1&&avivaMask((da+hw)/(2*hw),v))wht=true}})
     green.setHSL(.405+rnd()*.01,.62,.2+rnd()*.025).convertSRGBToLinear();cs.push(wht?white:green.clone())}}}
- const sm=lm(i,0xffffff,1,{roughness:.55});sm.userData.tier=1;const im=new THREE.InstancedMesh(seatGeo,sm,ms.length);
+ const sm=lm(i,0xffffff,1,{roughness:.55});sm.userData.tier=1;const im=new THREE.InstancedMesh(seatGeoLo,sm,ms.length);
  ms.forEach((m,k)=>{im.setMatrixAt(k,m);im.setColorAt(k,cs[k])});im.receiveShadow=true;im.castShadow=false;G[i].add(im);SEATN[t]=ms.length;SEATD.push({t,i,im,n:ms.length,d:new Float32Array(SD),orig:im.instanceColor.array.slice()});
  // concrete soffit under the rake, the front wall, and an invisible smooth copy for tapping and sun rays
  strip((a,u)=>P(a,u,tierY(a,u,t)-(t==='low'?.9:1.1)),T.u0,T.u1,10,cm,G[i],t==='low'?TUNK:keepT).castShadow=false;
  strip((a,u)=>P(a,T.u0,tierY(a,T.u0,t)-u*(t==='low'?1:1.6)),0,1,1,lm(i,0xe8e6df,1,{roughness:.6}),G[i],t==='low'?TUNK:keepT);
  const px=strip((a,u)=>P(a,u,tierY(a,u,t)+.2),T.u0,T.u1,10,PROXY,G[i],t==='low'?null:keepT);px.castShadow=false;px.userData.seat=t;SEATS.push(px)}
 
+await step('Laying the pitch');
 // pitch
 const PITCHX=[];
 {const pt=canvasTex(512,768,(x,w,h)=>{for(let k=0;k<24;k++){x.fillStyle=k%2?'#3e8a3c':'#4b9945';x.fillRect(0,k*32,w,32)}
@@ -601,6 +608,7 @@ tier(4,'up');strip((a,u)=>P(a,u,LEVELS[4]),.5,.94,1,slabM(4),G[4],a=>full(a)>.55
 // the Level 5 plan cut: the upper tier is sliced away above head height in that view, like a drawn plan
 const PLANCUT=new THREE.Plane(new THREE.Vector3(0,-1,0),1e5);renderer.localClippingEnabled=true;
 G[4].userData.mats.filter(m=>m.userData.tier).forEach(m=>{m.clippingPlanes=[PLANCUT];m.needsUpdate=true});
+await step('Building the roof');
 // ---------- roof and skin ----------
 const SKIN={};
 function prof(a,v){const H=Hroof(a),ui=uRoofIn(a);
@@ -711,6 +719,7 @@ function teamRooms(w,d,h,F,B,S){const cw=1.8,zD=2.2,zc=-2.5,T=.15,back=-d/2,fron
  [-1,1].forEach(s=>[-5.6,0,front-1].forEach(z=>{B.box(F,.04,1.05,1.7,s*(cw-.1),1.75,z,'#1b1b1b');S.box(F,.02,.95,1.6,s*(cw-.12),1.75,z,pick(['#2e6b45','#3a5a7a','#6b5a3a','#4a6b5a']))}));
  B.put(UPL,F,cw*2,1,d,0,h,0,'#e9e6df');for(let z=back+1;z<front;z+=2.2)S.put(UPL,F,1,1,.4,0,h-.02,z,'#fff7e6');
  S.box(F,3.4,.5,.06,0,h-.5,front-.1,'#1f8a4c')}
+await step('Fitting out the rooms');
 // ---------- rooms: each one fitted out by type ----------
 function furnish(r,i,w,d,h,F){const B=DB[i],S=SB[i],c=TYPES[r.t][1],wall='#dedbd4',bx=(...a)=>B.box(F,...a);
  if(r.pod)return;
@@ -801,6 +810,7 @@ const TUN={};{const r=LV[0].rooms.find(x=>/tunnel/.test(x.n)),F=r.F,d=r.D,a=Math
  TB.box(F,4.2,.85,.12,0,3.95,zm-.05,'#15191c');TS.box(F,4.02,.73,.02,0,3.95,zm+.02,'#1f8a4c');[-1.2,0,1.2].forEach(x=>TS.box(F,.8,.14,.022,x,3.95,zm+.03,'#f1f0ec'));
  const m1=TB.mesh(lm(0,0xffffff,1,{vertexColors:true,roughness:.6})),m2=TS.mesh(new THREE.MeshBasicMaterial({vertexColors:true}));m1.castShadow=m1.receiveShadow=true;G[0].add(m1,m2);
  TUN.r=r;TUN.F=F;TUN.d=d;TUN.Lt=Lt}
+await step('Adding stairs and concourses');
 // the concourse wall behind the lower tier, with vomitories and stairs up into the seats
 strip((a,u)=>P(a,TIERS.low.u1,u*(tierY(a,TIERS.low.u1,'low')+1.05)),0,1,1,lm(0,0xcfccc5,1,{roughness:.9,side:THREE.DoubleSide}),G[0],TUNK);
 const frameAt=(a,u,y,turn=-Math.PI/2)=>{const[x,,z]=P(a,u);return new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-a+turn,0)),new THREE.Vector3(1,1,1))};
@@ -845,6 +855,7 @@ G.forEach((g,i)=>{const u=g.userData;if(!DB[i].P.length)return;
  const dm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,transparent:true,opacity:0}),sm=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0});
  dm.userData.o=sm.userData.o=1;const a=DB[i].mesh(dm),b=SB[i].mesh(sm);a.castShadow=a.receiveShadow=true;a.visible=b.visible=false;g.add(a,b);u.dmats=[dm,sm,...u.fmesh.map(x=>x[0])];u.dmesh=[a,b,...u.fmesh.map(x=>x[1])]});
 
+await step('Building the neighbourhood');
 // ================= the neighbourhood =================
 const RIVERX=z=>128+Math.sin(z/85)*5+z*.025;
 let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.add.bind(ctx);ctx.add=(...o)=>{const r=_add(...o);o.forEach(x=>x.traverse(q=>{if(q.isMesh)q.castShadow=false}));return r}}const PODG=new THREE.Group();ctx.add(PODG);const HN=[],CB=Builder(),CS=Builder();
@@ -1016,6 +1027,7 @@ let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.a
 }
 
 
+await step('Nearly there');
 // ================= labels =================
 const lbls=$('lbls'),STL=[['North',-Math.PI/2],['East',0],['South',Math.PI/2],['West',Math.PI]].map(([n,a])=>{const e=document.createElement('div');e.className='lbl';e.textContent=n.toUpperCase();lbls.appendChild(e);return{e,a,n}});
 const CTXL=[['Poolbeg',2340,230,-1600],['Dublin Bay',2600,5,600],['Sandymount Strand',1500,4,700],['Herbert Park',520,8,640],['DART · Lansdowne Road station',-126,6,70],['River Dodder',RIVERX(-170),3,-170],['Havelock Square',-56,8,-172],['Lansdowne Road',40,4,140],['Shelbourne Road',-148,4,230],['Bath Avenue',-200,4,-220]].map(([n,x,y,z])=>{const e=document.createElement('div');e.className='lbl';e.style.fontWeight='500';e.style.letterSpacing='0';e.textContent=n;lbls.appendChild(e);return{e,v:new THREE.Vector3(x,y,z)}});
@@ -1100,7 +1112,7 @@ let focus=null;const tgtS=new THREE.Vector3(0,6,0),ftV=new THREE.Vector3();
 $('cardX').onclick=closeCard;$('cardWalk').onclick=()=>startWalk();
 
 // ================= view from your seat =================
-let lookYaw=0,lookPitch=0,walk=null;const seatPos=new THREE.Vector3(),seatLook=new THREE.Vector3();
+let lookYaw=0,lookPitch=0,walk=null,seatHi=false;const seatPos=new THREE.Vector3(),seatLook=new THREE.Vector3();
 function setSeatPick(on){if(on&&walk)exitWalk();seatPick=on;$('stick').classList.toggle('seatpick',on);$('seatbar').hidden=!on&&!seat;if(on){if(stage!==0)setStage(0);$('seatTxt').textContent='Tap anywhere in the stands'}
  dockSync()}
 function enterSeat(hit){if(walk){walk=null;$('walkB').hidden=true;G[0].userData.dt=0}const p=world.worldToLocal(hit.point.clone()),a=Math.atan2(p.z,p.x),r=Math.hypot(p.x,p.z),t=hit.object.userData.seat,TF=TIERF[t];
@@ -1171,7 +1183,7 @@ const camPos=new THREE.Vector3(),camTgt=new THREE.Vector3();let firstFrame=true;
 let fEMA=16,slow=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);if(running&&!document.hidden){fEMA+=((now-last)-fEMA)*.05;
   // adaptive resolution: if frames stay slow, drop the render scale a step at a time (down to 0.75 on phones)
-  if(fEMA>(MOB?30:40)&&++slow>90&&PR>(MOB?.75:1)){PR=Math.max(MOB?.75:1,PR-.25);renderer.setPixelRatio(PR);resize();slow=0;fEMA=16}else if(fEMA<=(MOB?30:40))slow=0}
+  if(fEMA>(MOB?30:40)&&++slow>40&&PR>(MOB?.75:1)){PR=Math.max(MOB?.75:1,PR-.25);renderer.setPixelRatio(PR);resize();slow=0;fEMA=16}else if(fEMA<=(MOB?30:40))slow=0}
  last=now;if(!running&&!firstFrame)return;
  if(spin&&!seat)trot+=dt*.05;frot+=(trot-frot)*Math.min(1,dt*6);world.rotation.y=frot;
  const SN=snapN>0;if(SN)snapN--;const k=SN?1:Math.min(1,dt*3.2);cam.r+=(cam.tr-cam.r)*k;cam.el+=(cam.tel-cam.el)*k;cam.ty+=(cam.tty-cam.ty)*k;
@@ -1192,6 +1204,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else{if(focus)focus.getWorldPosition(ftV);else{ftV.set(pan.x,cam.ty,pan.z);if(cam.tr>=(cam.home?cam.home.tr:380)*.98&&!drag){pan.multiplyScalar(1-Math.min(1,dt*2));fyaw*=1-Math.min(1,dt*2)}}tgtS.lerp(ftV,firstFrame||SN?1:Math.min(1,dt*3));{const yo=focus||pan.lengthSq()>.01||Math.abs(fyaw)>.001?fyaw:0,ce=Math.cos(cam.el)*cam.r;camPos.set(tgtS.x+Math.sin(yo)*ce,tgtS.y+Math.sin(cam.el)*cam.r,tgtS.z+Math.cos(yo)*ce)}camTgt.copy(tgtS);camera.position.lerp(camPos,firstFrame||SN?1:Math.min(1,dt*3));
   const q=camera.quaternion.clone();camera.lookAt(camTgt);if(!firstFrame&&!SN){const q2=camera.quaternion.clone();camera.quaternion.copy(q).slerp(q2,Math.min(1,dt*5))}
   const f=vw/vh<.8?52:36;if(Math.abs(camera.fov-f)>.1||camera.near!==1){camera.fov=f;camera.near=1;camera.updateProjectionMatrix()}}
+ {const hi=!!(seat||walk||focus||cam.r<170);if(hi!==seatHi){seatHi=hi;SEATD.forEach(x=>x.im.geometry=hi?seatGeo:seatGeoLo)}}
  frameAround();updateSun();studyTick(dt,now);renderer.render(scene,camera);placeLabels();firstFrame=false}
 // ================= studies =================
 const clampN=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
