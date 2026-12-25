@@ -500,8 +500,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
  <h2>Stone, render and slate</h2>
  <p class="lede">From the wall, floor and roof specifications and the window schedule.</p>
  <div class="mats">
-  <div class="mat"><div class="sw stone"></div><b>Dark stone</b><span>On the west wing, the porch and the north and west faces, over the cavity wall.</span></div>
-  <div class="mat"><div class="sw render"></div><b>Grey render</b><span>External render on the 100 mm block outer leaf to the east and south.</span></div>
+  <div class="mat"><div class="sw stone"></div><b>Dark stone</b><span>On the north face, the porch and the end walls of the west wing, over the cavity wall.</span></div>
+  <div class="mat"><div class="sw render"></div><b>Grey render</b><span>External render on the 100 mm block outer leaf to the east and south, and on the upper wall above the west wing.</span></div>
   <div class="mat"><div class="sw slate"></div><b>Rivendale slate</b><span>On 50 × 35 mm battens and felt over C18 200 × 35 mm rafters, with a ridge ventilator.</span></div>
   <div class="mat"><div class="sw pvc"></div><b>PVC windows</b><span>910 × 1500 mm units at 610 mm sills, on 100 × 65 mm concrete lintels.</span></div>
   <div class="mat"><div class="sw ins"></div><b>Insulation</b><span>150 mm in the cavity, 100 mm under the slab and 200 mm mineral wool in the roof.</span></div>
@@ -570,9 +570,9 @@ const WALLS=[
   [9.2,.92,13.66,.92,FH,'stone',[[.43,1.34,.61,2.11],[2.56,3.47,.61,2.11]]],[13.66,.92,13.66,7.9,FH,'render',[[.8,1.71,.61,2.11],[4.71,5.62,.61,2.11]]],
   [13.66,7.9,GW,7.9,3.05,'render',[[2.1,3.2,.9,2.1]]],[GW,7.9,GW,GD,3.05,'render',[[1.4,3.6,0,2.1,'glass']]],
   [GW,GD,13.66,GD,3.05,'render',[[.6,4.6,0,2.1,'glass']]],[13.66,GD,6.36,GD,FH,'render',[[.9,2.6,.9,2.1],[3.6,6.2,.9,2.1]]],
-  [6.36,GD,6.36,9.3,FH,'render',[]],[6.36,9.3,0,9.3,2.9,'stone',[[1.1,2.0,0,2.1,'door'],[4.86,6.36,.61,2.11]]],[0,9.3,0,2.2,2.9,'stone',[[0,1.4,.61,2.11],[5.3,6.2,.61,2.11]]]],
+  [6.36,GD,6.36,9.3,FH,'render',[]],[6.36,9.3,0,9.3,2.9,'render',[[1.1,2.0,0,2.1,'door'],[4.86,6.36,.61,2.11]]],[0,9.3,0,2.2,2.9,'stone',[[0,1.4,.61,2.11],[5.3,6.2,.61,2.11]]]],
  [[6.36,.92,13.66,.92,EAVES-FH,'stone',[[1.16,2.04,.9,2.1],[3.47,4.34,.9,2.1],[5.51,6.33,.9,2.1]]],[13.66,.92,13.66,GD,EAVES-FH,'render',[[.85,1.73,.9,2.1],[4.54,5.44,.9,2.1],[7.1,8.0,0,2.1,'door']]],
-  [13.66,GD,6.36,GD,EAVES-FH,'render',[[1.1,4.1,.6,1.9],[5.6,6.3,1.2,1.9]]],[6.36,GD,6.36,.92,EAVES-FH,'stone',[[3.0,6.6,.3,2.6],[7.9,9.3,.3,2.6]]]]
+  [13.66,GD,6.36,GD,EAVES-FH,'render',[[1.1,4.1,.6,1.9],[5.6,6.3,1.2,1.9]]],[6.36,GD,6.36,.92,EAVES-FH,'render',[[3.0,6.6,.3,2.6],[7.9,9.3,.3,2.6]]]]
 ];
 const FLOORS=[
  {name:'Ground',kick:'Ground floor',ttl:'Living and arrival',foot:GROUND,slab:GROUND,
