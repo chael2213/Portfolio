@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aviva Stadium</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: architectural portfolio, quiet and precise; the building is the star
@@ -34,8 +37,8 @@ nav a{color:var(--mute);text-decoration:none;font-size:14px;padding:0 12px;min-h
 nav a:hover{color:var(--ink);background:#ffffff12}
 
 .hero{position:relative;height:100svh;min-height:600px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
-.hero .img{position:absolute;inset:0;background:#0c0e10 url(img/hero-wide.jpg) 50% 15%/cover no-repeat;animation:settle 2.4s cubic-bezier(.2,.7,.2,1) both}
-@media(max-aspect-ratio:4/5){.hero .img{background-image:url(img/hero-tall.jpg);background-size:100% auto;background-position:50% 0}}
+.hero .img{position:absolute;inset:0;background:#0c0e10 url(img/hero-wide.jpg) 50% 15%/cover no-repeat;background-image:image-set(url(img/hero-wide.webp) type('image/webp'),url(img/hero-wide.jpg) type('image/jpeg'));animation:settle 2.4s cubic-bezier(.2,.7,.2,1) both}
+@media(max-aspect-ratio:4/5){.hero .img{background-image:url(img/hero-tall.jpg);background-image:image-set(url(img/hero-tall.webp) type('image/webp'),url(img/hero-tall.jpg) type('image/jpeg'));background-size:100% auto;background-position:50% 0}}
 @keyframes settle{from{transform:scale(1.08)}to{transform:scale(1)}}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0c0e1080 0%,#0c0e1000 18%,#0c0e1000 34%,#0c0e1099 50%,#0c0e10e0 66%,#0c0e10 100%)}
 @media(max-aspect-ratio:4/5){.hero::after{background:linear-gradient(180deg,#0c0e1080 0%,#0c0e1000 14%,#0c0e1000 36%,#0c0e10b3 52%,#0c0e10f0 64%,#0c0e10 100%)}}
@@ -610,7 +613,7 @@ const slabM=i=>lm(i,0xffffff,1,{map:TERR,roughness:.45,side:THREE.DoubleSide});
 {const c=slabM(1);strip((a,u)=>P(a,u,LEVELS[1]),.44,.94,1,c,G[1],a=>full(a)>.3);
  strip((a,u)=>P(a,.44,LEVELS[1]+u*3.2),0,1,1,lm(1,0x1d2a33,.7,{roughness:.05,metalness:.7}),G[1],a=>full(a)>.3)}
 // Level 3: premium tier
-tier(2,'prem');strip((a,u)=>P(a,u,LEVELS[2]),.56,.94,1,slabM(2),G[2],a=>full(a)>.45);
+await step('Seating the stands');tier(2,'prem');strip((a,u)=>P(a,u,LEVELS[2]),.56,.94,1,slabM(2),G[2],a=>full(a)>.45);
 // Level 4: the glass box band with mullions
 {strip((a,u)=>P(a,u,LEVELS[3]),.56,.94,1,slabM(3),G[3],a=>full(a)>.45);
  strip((a,u)=>P(a,.565,LEVELS[3]+u*4),0,1,1,lm(3,0x22313b,.62,{roughness:.04,metalness:.8}),G[3],a=>full(a)>.45);
@@ -618,7 +621,7 @@ tier(2,'prem');strip((a,u)=>P(a,u,LEVELS[2]),.56,.94,1,slabM(2),G[2],a=>full(a)>
  for(let k=0;k<N;k++){const a=-Math.PI+k/N*Math.PI*2;if(full(a)<.45)continue;const[x,,z]=P(a,.565);o3.position.set(x,LEVELS[3]+2,z);o3.rotation.set(0,-a-Math.PI/2,0);o3.updateMatrix();mu.setMatrixAt(n++,o3.matrix)}
  mu.count=n;G[3].add(mu)}
 // Level 5: upper tier and its concourse floor
-tier(4,'up');strip((a,u)=>P(a,u,LEVELS[4]),.5,.94,1,slabM(4),G[4],a=>full(a)>.55);
+await step('Seating the stands');tier(4,'up');strip((a,u)=>P(a,u,LEVELS[4]),.5,.94,1,slabM(4),G[4],a=>full(a)>.55);
 // columns carrying each floor on the one below: each stands on a slab and stops under the slab or the tier above it, so none hangs in the air
 // (L2 slab u .44–.94, L3 and L4 slabs .56–.94, L5 slab .5–.94; the premium tier's raker runs over u .36–.56)
 {const CL=[[0,.3,[[.46,null],[.925,null]]],[1,.45,[[.47,a=>tierY(a,.47,'prem')-1.12],[.6,null],[.925,null]]],[2,.45,[[.6,null],[.925,null]]],[3,.55,[[.68,null],[.925,null]]]];
