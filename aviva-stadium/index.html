@@ -245,6 +245,29 @@ tr.tot td{font-weight:700;border-top:1px solid #ffffff40}
 footer{border-top:1px solid var(--line);padding:28px max(5vw,18px) calc(28px + env(safe-area-inset-bottom));color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
 footer b{color:var(--ink)}
+
+/* explore checklist and first-visit hint */
+.coach{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 22px;border-radius:20px;background:#0c0e10cc;border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;z-index:6;text-align:center;transition:opacity .5s}
+.coach.out{opacity:0}
+.coach b{font-size:15px;font-weight:600;color:var(--ink)}.coach>span:last-child{font-size:13px;color:var(--mute)}
+.coach .hand{width:34px;height:34px;color:var(--ink);animation:hswipe 1.8s ease-in-out infinite;margin-bottom:4px}
+@keyframes hswipe{0%,100%{transform:translateX(-16px) rotate(-8deg)}50%{transform:translateX(16px) rotate(8deg)}}
+.quest{position:absolute;right:max(3vw,10px);top:84px;z-index:5;width:250px;background:#15181bf0;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow:hidden;transition:opacity .3s}
+.qhead{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px 10px 10px;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+.qhead svg{width:34px;height:34px;flex:none}.qhead circle{transition:stroke-dashoffset .6s ease}
+.qhead b{display:block;font-size:14px;font-weight:600}.qhead small{display:block;font-size:12px;color:var(--mute)}
+.qlist{list-style:none;margin:0;padding:0 8px 8px}
+.qlist button{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.qlist button:hover{background:#ffffff10}
+.qlist .ck{width:18px;height:18px;border-radius:50%;border:1.5px solid #ffffff44;flex:none;display:grid;place-items:center}
+.qlist .done .ck{background:var(--acc);border-color:var(--acc)}.qlist .done .ck::after{content:"";width:8px;height:4px;border:2px solid #0c0e10;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.qlist .done span{color:var(--mute)}
+.quest.all{border-color:#a9c9ff66}.quest.pop{animation:qpop .5s ease}
+@keyframes qpop{40%{transform:scale(1.05)}}
+.stick:has(.seatbar:not([hidden])) .quest,.stick.studying .quest{opacity:0;pointer-events:none}
+@media(max-width:700px){.quest{top:auto;bottom:132px;right:10px;width:auto;max-width:calc(100% - 20px)}.qhead{padding:6px 12px 6px 6px}.qhead svg{width:28px;height:28px}.qlist{max-height:46vh;overflow:auto}.coach{top:48%}
+ .stick:has(.panel:not([hidden])) .quest,.stick:has(.card.open) .quest{opacity:0;pointer-events:none}}
+@media(prefers-reduced-motion:reduce){.coach .hand{animation:none}}
 </style>
 </head>
 <body>
@@ -278,6 +301,8 @@ footer b{color:var(--ink)}
    <div class="legend" id="legend" hidden></div>
   </div>
   <div class="rail" id="rail" role="group" aria-label="Levels"></div>
+  <div class="coach" id="coach" hidden><span class="hand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg></span><b>Drag to turn the stadium</b><span>Then try Explore the stadium for more</span></div>
+  <div class="quest" id="quest"><button class="qhead" id="qhead" aria-expanded="false"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#ffffff22" stroke-width="3"/><circle id="qring" cx="18" cy="18" r="15" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg><span><b id="qtitle">Explore the stadium</b><small id="qcount">0 of 7 found</small></span></button><ol class="qlist" id="qlist" hidden></ol></div>
   <div class="hint" id="hint">Drag sideways to turn · pinch, or Ctrl / ⌘ + scroll, to zoom</div>
   <div class="seatbar" id="seatbar" hidden><span id="seatTxt">Tap anywhere in the stands</span><button id="walkB" class="alt" hidden>▶ Walk out</button><button id="seatX">Done</button></div>
   <div class="panel" id="sunP" hidden>
@@ -858,7 +883,7 @@ G.forEach((g,i)=>{const u=g.userData;if(!DB[i].P.length)return;
 await step('Building the neighbourhood');
 // ================= the neighbourhood =================
 const RIVERX=z=>128+Math.sin(z/85)*5+z*.025;
-let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.add.bind(ctx);ctx.add=(...o)=>{const r=_add(...o);o.forEach(x=>x.traverse(q=>{if(q.isMesh)q.castShadow=false}));return r}}const PODG=new THREE.Group();ctx.add(PODG);const HN=[],CB=Builder(),CS=Builder();
+let CROWD=[],QUEUE=null;const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.add.bind(ctx);ctx.add=(...o)=>{const r=_add(...o);o.forEach(x=>x.traverse(q=>{if(q.isMesh)q.castShadow=false}));return r}}const PODG=new THREE.Group();ctx.add(PODG);const HN=[],CB=Builder(),CS=Builder();
 {const gt=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#7b7d7c';x.fillRect(0,0,w,h);for(let k=0;k<3000;k++){x.fillStyle=`rgba(${rnd()<.5?'40,40,40':'170,170,165'},.16)`;x.fillRect(rnd()*w,rnd()*h,3,3)}},[600,600]);
  const gr=new THREE.Mesh(new THREE.CircleGeometry(9000,96),mat(0xffffff,1,{map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.position.y=-.05;gr.receiveShadow=true;ctx.add(gr);
  // paved apron in 1.5 m granite slabs
@@ -901,9 +926,10 @@ let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.a
   for(let s=0;s<20;s++){const t=-(s+.5)*.42;PB.box(ID,16,6-s*.3,.42,sx+tx*t,(6-s*.3)/2,sz+tz*t,'#d3cec4',ry)}
   [-8.2,8.2].forEach(o=>PB.box(ID,.4,3.5,8.6,sx+nx*o-tx*4.2,3.5-1.75*.2,sz+nz*o-tz*4.2,'#9a958c',ry));const pme=PB.mesh(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));pme.castShadow=pme.receiveShadow=true;PODG.add(pme)}
  // entrances: a pylon in its route colour over a row of turnstiles, with queues
+ const QB=Builder();
  GATES.forEach(g=>{const a=g.deg*D2R,[x,,z]=P(a,1.06),ry=-a-Math.PI/2,F=new THREE.Matrix4().compose(new THREE.Vector3(x,g.n==='Blue'?6:0,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new THREE.Vector3(1,1,1));
   CB.box(F,.6,5,.6,-4,2.5,0,'#2b2f33');CS.box(F,1.3,1.6,.7,-4,4.4,0,g.c);for(let k=-3;k<=3;k++){CB.box(F,.25,1,.9,k*1.1,.5,0,'#9aa0a6');CB.box(F,.6,.06,.06,k*1.1+.3,.92,0,'#cfd4d8')}
-  CB.box(F,9,.2,3,0,3.2,0,'#e9eef1');for(let k=0;k<26;k++)CB.person(F,(rnd()-.5)*8,-1.2-rnd()*9,0)});
+  CB.box(F,9,.2,3,0,3.2,0,'#e9eef1');for(let k=0;k<26;k++)QB.person(F,(rnd()-.5)*8,-1.2-rnd()*9,0)});
  // crowds on the apron, heaviest near the gates
  {const N=900,bm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.15,1.4,8),mat(0xffffff,1,{roughness:.8}),N),hm=new THREE.InstancedMesh(new THREE.SphereGeometry(.12,8,6),mat(0xe0ac85,1,{roughness:.7}),N),cl=new THREE.Color();
   for(let k=0;k<N;k++){const g=GATES[k%GATES.length],a=(rnd()<.6?g.deg+(rnd()-.5)*24:rnd()*360)*D2R,[x,,z]=P(a,1.02+rnd()*.26);o3.position.set(x,.7,z);o3.rotation.set(0,0,0);o3.updateMatrix();bm.setMatrixAt(k,o3.matrix);
@@ -1023,7 +1049,8 @@ let CROWD=[];const ctx=new THREE.Group();world.add(ctx);if(MOB){const _add=ctx.a
    const fm=FB.mesh(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));ctx.add(fm);
    const hill=new THREE.Mesh(new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2),mat(0x4f6a48,1,{roughness:1}));hill.scale.set(2600,170,1500);hill.position.set(6800,0,-7600);ctx.add(hill)}
  }
- const cm=CB.mesh(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));cm.castShadow=cm.receiveShadow=true;ctx.add(cm,CS.mesh(new THREE.MeshBasicMaterial({vertexColors:true})));
+ const cm=CB.mesh(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));cm.castShadow=cm.receiveShadow=true;
+ QUEUE=QB.mesh(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));QUEUE.castShadow=true;ctx.add(QUEUE);ctx.add(cm,CS.mesh(new THREE.MeshBasicMaterial({vertexColors:true})));
 }
 
 
@@ -1307,13 +1334,13 @@ function buildTick(dt){if(bplay){BUILD=Math.min(1,BUILD+dt/38);if(BUILD>=1){bpla
  OLD.visible=b<.26;OLD.position.y=0;OLDM.grass.visible=b<.1;
  [[3,.1,.13],[2,.12,.15],[1,.14,.17],[0,.16,.2]].forEach(([k,t0,t1])=>{const o=OLDS[k],f=1-seg01(b,t0,t1),rb=SITE.userData.rubble[k],g=seg01(b,t0+.01,t1)*(1-seg01(b,.21,.25));
   o.me.scale.y=o.e.scale.y=Math.max(.001,f);o.me.visible=f>.01;rb.scale.y=Math.max(.001,g);rb.visible=g>.01});
- PODG.visible=b>.86;const U=SITE.userData;SITE.visible=true;U.dirt.visible=b>=.1&&b<.88;U.hoard.visible=b>.07&&b<.88;U.cab.visible=b>.07&&b<.9;PITCHX.forEach(o=>o.visible=b>.88);CROWD.forEach(m=>m.count=b<.92?0:900);CRANES.visible=b>.2&&b<.87;PILES.visible=b>.2&&b<.36;
+ PODG.visible=b>.86;const U=SITE.userData;SITE.visible=true;U.dirt.visible=b>=.1&&b<.88;U.hoard.visible=b>.07&&b<.88;U.cab.visible=b>.07&&b<.9;PITCHX.forEach(o=>o.visible=b>.88);CROWD.forEach(m=>m.count=b<.92?0:900);if(QUEUE)QUEUE.visible=b>=.92;CRANES.visible=b>.2&&b<.87;PILES.visible=b>.2&&b<.36;
  const rise=[[.32,.42,14],[.38,.48,14],[.48,.56,22],[.52,.6,24],[.56,.64,30]];
  G.forEach((g,i)=>{if(i<5){const[s,e,hh]=rise[i],p=seg01(b,s,e);g.visible=p>0;g.position.y=-(1-p)*hh}});
  const g5=G[5];g5.visible=b>.63;g5.position.y=-(1-seg01(b,.63,.76))*50;
  SKIN.roof.visible=b>.78;SKIN.facade.visible=b>.82;SKIN.lv.count=Math.round(SKIN.louvres*seg01(b,.84,.92));
  SEATD.forEach(s=>{s.im.count=Math.round(s.n*seg01(b,s.t==='low'?.42:.56,s.t==='low'?.62:.76))})}
-function buildEnd(){BUILD=null;bplay=false;lastPh=-1;PODG.visible=true;BT.forEach(t=>t.e.style.opacity=0);if(SITE)SITE.visible=false;PITCHX.forEach(o=>o.visible=true);CROWD.forEach(m=>m.count=900);if(OLD)oldLook(false);if(CRANES)CRANES.visible=PILES.visible=false;SKIN.roof.visible=SKIN.facade.visible=true;SKIN.lv.count=SKIN.louvres;SEATD.forEach(s=>s.im.count=s.n);G.forEach(g=>g.visible=true)}
+function buildEnd(){BUILD=null;bplay=false;lastPh=-1;PODG.visible=true;if(QUEUE)QUEUE.visible=true;BT.forEach(t=>t.e.style.opacity=0);if(SITE)SITE.visible=false;PITCHX.forEach(o=>o.visible=true);CROWD.forEach(m=>m.count=900);if(OLD)oldLook(false);if(CRANES)CRANES.visible=PILES.visible=false;SKIN.roof.visible=SKIN.facade.visible=true;SKIN.lv.count=SKIN.louvres;SEATD.forEach(s=>s.im.count=s.n);G.forEach(g=>g.visible=true)}
 
 // --- 4. match day ---
 let SPECT=null;
@@ -1501,6 +1528,37 @@ addEventListener('scroll',()=>{navSync();lastY=scrollY},{passive:true});
 if(MOB)ctx.traverse(o=>{if(o.isMesh)o.castShadow=false});
 resize();setSky();updateSun();setStage(0);$('loading').remove();requestAnimationFrame(frame);
 setTimeout(()=>{$('hint').style.opacity=0},6000);
+
+// ---------- explore checklist and one-time hint ----------
+const tool=t=>$('dock').querySelector(`[data-tool="${t}"]`).click();
+const Q={turned:false,room:false,done:new Set(),open:false};
+const QUEST=[
+ {k:'turn',n:'Turn the stadium',go:()=>coachShow(true),hit:()=>Q.turned},
+ {k:'level',n:'Take the roof off',go:()=>{if(stage===0)setStage(1)},hit:()=>stage>0},
+ {k:'room',n:'Visit the Presidents Area',go:()=>{const m=ROOMS.find(x=>x.userData.room.n==='Presidents Area')||ROOMS[0];if(!m)return;const lv=m.userData.room.i,k=STAGES.findIndex(s=>s.lv===lv&&!s.ro);if(k>=0&&stage!==k)setStage(k);setTimeout(()=>openCard(m.userData.room,1),700)},hit:()=>Q.room},
+ {k:'seat',n:'Sit in a seat',go:()=>{if(!seat&&!seatPick)tool('seat')},hit:()=>!!seat},
+ {k:'walk',n:'Walk out the tunnel',go:()=>{if(!walk)startWalk()},hit:()=>!!walk},
+ {k:'build',n:'Watch it being built',go:()=>{$('stP').hidden=false;setStudy('build')},hit:()=>STUDY==='build'},
+ {k:'night',n:'Switch to a match night',go:()=>{if(!night)tool('night')},hit:()=>night}
+];
+$('qlist').innerHTML=QUEST.map(q=>`<li><button data-k="${q.k}"><span class="ck"></span><span>${q.n}</span></button></li>`).join('');
+const setQ=o=>{Q.open=o;$('qlist').hidden=!o;$('qhead').setAttribute('aria-expanded',o)};
+$('qhead').addEventListener('click',()=>setQ(!Q.open));
+$('qlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;coachHide();QUEST.find(q=>q.k===b.dataset.k).go();setQ(false)});
+const _open=openCard;openCard=(r,f)=>{Q.room=true;return _open(r,f)};
+setInterval(()=>{let grew=false;QUEST.forEach(q=>{if(!Q.done.has(q.k)&&q.hit()){Q.done.add(q.k);grew=true}});
+ if(!grew)return;const n=Q.done.size,all=n===QUEST.length;
+ $('qring').style.strokeDashoffset=(94.25*(1-n/QUEST.length)).toFixed(2);
+ $('qcount').textContent=all?'You found everything':`${n} of ${QUEST.length} found`;$('qtitle').textContent=all?'Explored':'Explore the stadium';
+ $('qlist').querySelectorAll('button').forEach(b=>b.parentNode.classList.toggle('done',Q.done.has(b.dataset.k)));
+ const qe=$('quest');qe.classList.toggle('all',all);qe.classList.remove('pop');void qe.offsetWidth;qe.classList.add('pop')},400);
+let coachT=0,coachSeen=false;
+function coachShow(again){const c=$('coach');if(coachSeen&&!again)return;coachSeen=true;c.hidden=false;c.classList.remove('out');clearTimeout(coachT);coachT=setTimeout(coachHide,7000)}
+function coachHide(){const c=$('coach');if(c.hidden)return;c.classList.add('out');clearTimeout(coachT);setTimeout(()=>c.hidden=true,500)}
+new IntersectionObserver(es=>{if(es[0].intersectionRatio>.6)setTimeout(()=>{if(!Q.turned)coachShow()},1200)},{threshold:[.6]}).observe($('stick'));
+let qd=null;canvas.addEventListener('pointerdown',e=>{qd=e.clientX;coachHide()});
+addEventListener('pointermove',e=>{if(qd!=null&&Math.abs(e.clientX-qd)>12){Q.turned=true;qd=null}});
+addEventListener('pointerup',()=>qd=null);
 window.__d={setLook(y,p){lookYaw=y;lookPitch=p},look(x,z,r,el){pan.set(x,0,z);cam.tr=r;cam.tel=el;spin=false},walk(){startWalk()},walkTo(s){walk.s=s;walk.snap=true},study(k){$('stP').hidden=false;setStudy(k)},fly(n,i){const m=ROOMS.find(x=>x.userData.room.n===n&&(i===undefined||x.userData.room.i===i));openCard(m.userData.room,1)},snap(){snapN=40;frot=trot},cam,setStage,G,world,camera,renderer,scene,setNight,enterSeat,SEATS,ray,sunOnPitch,updateSun,set hour(v){hour=v},set season(v){season=v},WI,setTrot(v){trot=frot=v},ROOMS,openCard,SKIN};
 }
 </script>
